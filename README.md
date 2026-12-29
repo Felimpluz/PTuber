@@ -43,7 +43,7 @@ vibración y movimientos aleatorios exagerados.
 - Duda: pausas y expresiones como «eh», «mmm», «no sé» pueden activar una
   mirada lateral temporal. Son señales para la actuación, no inferencias de
   las emociones reales de la persona.
-- Palabras configurables: reconocer expresiones naturales sin prefijo: por ejemplo «hola» (sonrisa 40%, asentir 30%, ceja 20%, ninguna 10%) y «no sé» (mirada lateral 40%, inclinación 30%, ojos entrecerrados 20%, ninguna 10%). Ponderar por prosodia, evitar repetir y aplicar enfriamiento, con reconocimiento local y sin enviar grabaciones a terceros.
+- Palabras configurables (etapa 3): reconocer expresiones naturales sin prefijo: por ejemplo «hola» (sonrisa 40%, asentir 30%, ceja 20%, ninguna 10%) y «no sé» (mirada lateral 40%, inclinación 30%, ojos entrecerrados 20%, ninguna 10%). Ponderar por prosodia, evitar repetir y aplicar enfriamiento, con reconocimiento local y sin enviar grabaciones a terceros.
 - Señales acústicas separadas: nivel en dBFS relativo al micrófono (no dB SPL
   físico sin calibración específica), tono relativo, resonancia/espectro,
   proporción de ruido/voz y duración. Capa de decisión expresiva sobre las
@@ -91,6 +91,22 @@ calibrado y fracción de energía en la banda grave 80–500 Hz. No pretende
 detectar emociones reales ni intensidad física de decibelios SPL.
 Lee `PRUEBAS-EXPRESION.md` para la validación exacta. La prueba de boca anterior
 sigue separada y sin cambios en su controlador.
+
+## Etapa 3 — palabras naturales y gestos ponderados
+
+Usa el modelo español pequeño de [Vosk](https://alphacephei.com/vosk/models)
+y su [API local](https://github.com/alphacephei/vosk-api). Vosk 0.3.45 y el modelo
+Apache-2.0 se instalan opcionalmente con `Preparar-Palabras.bat` (el modelo
+de 39 MB se verifica por SHA-256). Después, `Prueba-Palabras.bat` funciona
+sin internet; `Demo-Palabras.bat` no requiere modelo ni micrófono.
+
+Los vocablos hola, no, sé y bonis están incluidos en el modelo verificado.
+Se reconocen frases naturales con coincidencia de palabras completas,
+confianza mínima, enfriamiento y pesos editables en
+`assets/avatars/Suki/gestures.json`. No se repite inmediatamente el mismo
+gesto visible si hay alternativas. La intensidad usa la voz reciente.
+La prueba usa resultados finalizados, por lo que la reacción puede aparecer
+al terminar la frase. Lee `PRUEBAS-PALABRAS.md`.
 
 ## Controles
 

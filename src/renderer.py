@@ -45,7 +45,7 @@ class Renderer:
         self.backgrounds = [(34, 30, 50), (0, 255, 0), (0, 0, 0), (245, 245, 248)]
 
     def draw(self, screen, pose, features, *, background=0, show_hud=True, status="", gain=1, gate=0,
-             muted=False, device_name="", calibrating=False, voice_calibrating=False, whisper_calibrating=False, expression=None):
+             muted=False, device_name="", calibrating=False, voice_calibrating=False, whisper_calibrating=False, expression=None, word_status="", word_event=""):
         screen.fill(self.backgrounds[background % len(self.backgrounds)])
         w, h = screen.get_size()
         # The rig scene fits in the window; measurements remain on the common
@@ -56,9 +56,26 @@ class Renderer:
         px, py = self.rig["head_pivot"]
         head_dx, head_dy = pose.x, pose.y
 
-        def world(x, y, dx=0, dy=0, sx=1, sy=1):
+        def world_raw(x, y, dx=0, dy=0, sx=1, sy=1):
             return (registration[0] + (px+(x-px)*sx+head_dx+dx)*scale,
                     registration[1] + (py+(y-py)*sy+head_dy+dy)*scale)
+
+        pivot_screen=world_raw(px,py)
+        angle=math.radians(pose.tilt)
+        cos,sin=math.cos(angle),math.sin(angle)
+        def rotate_point(x,y):
+            x-=pivot_screen[0];y-=pivot_screen[1]
+            return (pivot_screen[0]+x*cos-y*sin,pivot_screen[1]+x*sin+y*cos)
+        def world(x,y,dx=0,dy=0,sx=1,sy=1):
+            return rotate_point(*world_raw(x,y,dx,dy,sx,sy)) if pose.tilt else world_raw(x,y,dx,dy,sx,sy)
+
+        def blit_rotated(img,pos):
+            if abs(pose.tilt)<1e-7:
+                screen.blit(img,(round(pos[0]),round(pos[1])))
+            else:
+                center=rotate_point(pos[0]+img.get_width()/2,pos[1]+img.get_height()/2)
+                img=pygame.transform.rotate(img,-pose.tilt)
+                screen.blit(img,img.get_rect(center=(round(center[0]),round(center[1]))))
 
         def sprite(name, *, offset=(0,0), sx=None, sy=None, crop_y=1, pivot=None):
             part = self.avatar.parts[name]
@@ -69,9 +86,9 @@ class Renderer:
             if pivot is not None:
                 iy = pivot + (iy-pivot)*crop_y
             size = (max(1, round(iw*sx*scale)), max(1, round(ih*sy*crop_y*scale)))
-            pos = world(ix, iy, *offset, sx, sy)
+            pos = world_raw(ix, iy, *offset, sx, sy)
             img = pygame.transform.smoothscale(part.image, size)
-            screen.blit(img, (round(pos[0]), round(pos[1])))
+            blit_rotated(img,pos)
 
         def anchored(name, center_top, sx, sy):
             part = self.avatar.parts[name]
@@ -101,10 +118,12 @@ class Renderer:
             # white highlight. They must meet the compressed iris, not hover
             # above it as a separate expression layer during a blink.
             if pose.eye_open < 0.15:
-                center = world(pivot_x, pivot_y, sx=pose.head_sx, sy=pose.head_sy)
+                center = world_raw(pivot_x, pivot_y, sx=pose.head_sx, sy=pose.head_sy)
                 half = max(3, round(26*scale))
-                pts = [(round(center[0]+x*half), round(center[1]+4*scale*(1-x*x)))
+                pts = [rotate_point(center[0]+x*half, center[1]+4*scale*(1-x*x))
+                       if pose.tilt else (center[0]+x*half,center[1]+4*scale*(1-x*x))
                        for x in (-1,-.75,-.5,-.25,0,.25,.5,.75,1)]
+                pts=[(round(x),round(y)) for x,y in pts]
                 pygame.draw.lines(screen, (55,23,93), False, pts, max(2, round(4*scale)))
             else:
                 sprite(eye, offset=(pose.gaze_x,0), crop_y=pose.eye_open, pivot=pivot_y)
@@ -115,19 +134,26 @@ class Renderer:
                        crop_y=max(0.12,pose.eye_open), pivot=lash_center)
         mouth_x, mouth_y = self.rig["mouth_center"]
         if pose.mouth_open < 0.075:
-            sprite("mouth")
+            if pose.smile > .12:
+                segments=[((-12,0),(-10,4),(-5,5),(0,1)),
+                          ((0,1),(5,5),(10,4),(12,0))]
+                points=[world(mouth_x+x,mouth_y+y,sx=pose.head_sx,sy=pose.head_sy)
+                        for seg in segments for x,y in cubic(*seg)]
+                pts=[(round(x),round(y)) for x,y in points]
+                pygame.draw.lines(screen,(196,22,111),False,pts,max(2,round(2.5*scale)))
+            else:sprite("mouth")
         else:
             # The reference mouth is a rounded W, never a generic oval.
             # Its dimensions vary continuously with amplitude and brightness.
-            cx, cy = world(mouth_x, mouth_y, sx=pose.head_sx, sy=pose.head_sy)
+            cx, cy = world_raw(mouth_x, mouth_y, sx=pose.head_sx, sy=pose.head_sy)
             mw = max(6, round((19 + 8*pose.mouth_wide + 3*pose.mouth_open)*scale))
             mh = max(4, round((2 + 29*pose.mouth_open)*scale))
             lip = rounded_w_mouth(mw,mh)
             # Source registration bounds are entirely inside the white face,
             # between the two eyes and above the chin. A loud input cannot
             # carry the mouth past the outline, even while the head stretches.
-            x0,y0 = world(239,267,sx=pose.head_sx,sy=pose.head_sy)
-            x1,y1 = world(290,306,sx=pose.head_sx,sy=pose.head_sy)
+            x0,y0 = world_raw(239,267,sx=pose.head_sx,sy=pose.head_sy)
+            x1,y1 = world_raw(290,306,sx=pose.head_sx,sy=pose.head_sy)
             safe = pygame.Rect(math.ceil(x0),math.ceil(y0),max(1,math.floor(x1)-math.ceil(x0)),
                                max(1,math.floor(y1)-math.ceil(y0)))
             fit=min(1,safe.width/lip.get_width(),safe.height/lip.get_height())
@@ -136,24 +162,33 @@ class Renderer:
                                                       max(1,int(lip.get_height()*fit))))
             pos=lip.get_rect(midtop=(round(cx),round(cy-2.5*scale-max(0,mh-10*scale)*.50)))
             pos.clamp_ip(safe)
-            screen.blit(lip,pos)
+            blit_rotated(lip,pos.topleft)
             # Front hair occludes the face as in the supplied artwork.
         sprite("front_layer", offset=((pose.hair_lag-pose.x)*0.45, -0.8*pose.voice))
         # Actual eyebrows are the black arcs on the fringe in Felim's
         # reference. The source "eyebrow" PNGs are upper lashes/highlights;
         # keep those over the irises, and render these separate curves here.
-        for curve in self.rig.get("brow_curves", {}).values():
-            points = [world(x, y, dy=pose.brows*0.5, sx=pose.head_sx, sy=pose.head_sy)
+        for key,curve in self.rig.get("brow_curves", {}).items():
+            bias=pose.brow_left if key=="left" else pose.brow_right
+            points = [world(x, y, dy=pose.brows*0.5+bias, sx=pose.head_sx, sy=pose.head_sy)
                       for x,y in curve]
             points = [(round(x),round(y)) for x,y in points]
             width = max(2, round(6*scale))
             pygame.draw.lines(screen,(23,15,13),False,points,width)
             for pt in (points[0],points[-1]):
                 pygame.draw.circle(screen,(23,15,13),pt,max(1,width//2))
+        if pose.sparkle>.08:
+            for x,y,r in ((64,140,12),(489,117,10),(468,72,6)):
+                cx,cy=world(x,y);radius=max(1,r*scale*pose.sparkle)
+                pts=[(cx,cy-radius),(cx+radius*.26,cy-radius*.26),(cx+radius,cy),
+                     (cx+radius*.26,cy+radius*.26),(cx,cy+radius),
+                     (cx-radius*.26,cy+radius*.26),(cx-radius,cy),(cx-radius*.26,cy-radius*.26)]
+                pygame.draw.polygon(screen,(244,215,111),[(round(x),round(y)) for x,y in pts])
         if show_hud:
-            self.hud(screen, features, status, gain, gate, device_name, calibrating, voice_calibrating, whisper_calibrating, expression)
+            self.hud(screen, features, status, gain, gate, device_name, calibrating,
+                     voice_calibrating, whisper_calibrating, expression,word_status,word_event)
 
-    def hud(self, screen, f, status, gain, gate, device_name, calibrating, voice_calibrating=False, whisper_calibrating=False, expression=None):
+    def hud(self, screen, f, status, gain, gate, device_name, calibrating, voice_calibrating=False, whisper_calibrating=False, expression=None, word_status="",word_event=""):
         w,h=screen.get_size()
         pane=pygame.Surface((w,94), pygame.SRCALPHA)
         pane.fill((22,18,34,230))
@@ -175,6 +210,10 @@ class Renderer:
             label(expression.label,14,58,colors[expression.name])
             label(f"{expression.dbfs:.1f} dBFS | {expression.relative_db:+.1f} dB relativos | Graves {expression.low_fraction*100:.0f}% | {'CAL' if expression.calibrated else 'V: calibra'}",
                   14,h-47,small=True)
+        if word_status:
+            label(word_status,14,80,(180,210,252),True)
+        if word_event:
+            label(word_event,14,101,(245,188,225),True)
         if calibrating:
             label("Calibrando: guarda silencio 2 segundos",205,58,(250,206,97),True)
         elif voice_calibrating:

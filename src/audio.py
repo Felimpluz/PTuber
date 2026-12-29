@@ -94,15 +94,19 @@ class Microphone:
         self.status = "Micrófono apagado"
         self.error = None
         self.name = ""
+        self.word_sink = None
 
     def _callback(self, indata, frames, timing, status):
         # Do not do analysis or print from the audio callback.
+        samples=indata[:,0].copy()
+        if self.word_sink is not None:
+            self.word_sink(samples,self.rate)
         try:
-            self.blocks.put_nowait(indata[:, 0].copy())
+            self.blocks.put_nowait(samples)
         except queue.Full:
             try:
                 self.blocks.get_nowait()
-                self.blocks.put_nowait(indata[:, 0].copy())
+                self.blocks.put_nowait(samples)
             except (queue.Empty, queue.Full):
                 pass
 

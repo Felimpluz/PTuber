@@ -1,0 +1,81 @@
+"""Weighted language cues and short additive procedural performances."""
+from dataclasses import dataclass, replace
+from pathlib import Path
+import json, math, random
+from src.words import WordEvent
+
+DURATION={"none":0.0,"smile":.95,"nod":.8,"raise_brow":.8,
+          "look_side":1.1,"tilt":.95,"squint":.9,"sweet_smile":1.15,
+          "happy_eyes":1.0,"sparkle":1.35}
+LABELS={"none":"sin gesto especial","smile":"sonrisa","nod":"asentir",
+        "raise_brow":"ceja levantada","look_side":"mirada lateral","tilt":"inclinación",
+        "squint":"ojos entrecerrados","sweet_smile":"sonrisa tierna",
+        "happy_eyes":"ojos felices","sparkle":"destello especial"}
+
+@dataclass(frozen=True)
+class Gesture:
+    phrase:str
+    name:str
+    confidence:float
+    start:float
+    duration:float
+    intensity:float
+    side:int
+
+class GesturePolicy:
+    def __init__(self,config_path,seed=None):
+        self.config=json.loads(Path(config_path).read_text(encoding="utf8"))
+        self.phrases={p["phrase"]:p["choices"] for p in self.config["phrases"]}
+        self.random=random.Random(seed)
+        self.global_cooldown=float(self.config["global_cooldown"])
+        self.phrase_cooldown=float(self.config["phrase_cooldown"])
+        self.confidence=float(self.config["confidence_minimum"])
+        self.last_t=-999;self.last_phrases={};self.last_nonempty=None
+        self.active=None;self.recent=None
+        for phrase,choices in self.phrases.items():
+            if not choices or any(x["gesture"] not in DURATION or x["weight"]<=0 for x in choices):
+                raise ValueError(f"Invalid gesture config: {phrase}")
+    def react(self,event:WordEvent,t,energy):
+        if event.confidence<self.confidence or event.phrase not in self.phrases:return None
+        if t-self.last_t<self.global_cooldown or t-self.last_phrases.get(event.phrase,-999)<self.phrase_cooldown:return None
+        if self.active and t<self.active.start+self.active.duration:return None
+        choices=self.phrases[event.phrase]
+        pool=[c for c in choices if c["gesture"]!=self.last_nonempty] or choices
+        choice=self.random.choices(pool,weights=[c["weight"] for c in pool],k=1)[0]["gesture"]
+        if choice!="none":self.last_nonempty=choice
+        self.last_phrases[event.phrase]=self.last_t=t
+        g=Gesture(event.phrase,choice,event.confidence,t,DURATION[choice],
+                  max(.6,min(1.15,.72+.45*energy)),self.random.choice((-1,1)))
+        self.recent=g;self.active=g if g.duration>0 else None
+        return g
+    def current(self,t):
+        if self.active and t>=self.active.start+self.active.duration:self.active=None
+        return self.active
+
+def overlay(base,g,t):
+    p=replace(base)
+    if not g:return p
+    progress=max(0,min(1,(t-g.start)/g.duration))
+    e=math.sin(math.pi*progress)*g.intensity
+    name=g.name;side=g.side
+    if name=="smile":
+        p.smile=max(p.smile,e);p.eye_open=min(p.eye_open,1-.22*e)
+    elif name=="nod":
+        p.y+=7*e*math.sin(math.tau*progress)
+    elif name=="raise_brow":
+        if side<0:p.brow_left-=8*e
+        else:p.brow_right-=8*e
+    elif name=="look_side":
+        p.gaze_x=max(-11,min(11,11*e*side));p.x+=3*e*side
+    elif name=="tilt":
+        p.tilt+=7*e*side;p.x+=3*e*side
+    elif name=="squint":
+        p.eye_open=min(p.eye_open,max(.14,1-.68*e))
+    elif name=="sweet_smile":
+        p.smile=max(p.smile,e);p.eye_open=min(p.eye_open,max(.18,1-.55*e));p.tilt+=3*e*side
+    elif name=="happy_eyes":
+        p.eye_open=min(p.eye_open,max(.08,1-.95*e));p.smile=max(p.smile,.8*e)
+    elif name=="sparkle":
+        p.sparkle=min(1,e);p.eye_open=min(p.eye_open,max(.09,1-.88*e));p.smile=max(p.smile,e)
+        p.y-=9*e;p.tilt+=5*side*e
+    return p

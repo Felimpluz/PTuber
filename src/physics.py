@@ -22,6 +22,11 @@ class Pose:
     hair_lag: float = 0
     voice: float = 0
     gaze_x: float = 0
+    tilt: float = 0
+    smile: float = 0
+    sparkle: float = 0
+    brow_left: float = 0
+    brow_right: float = 0
 
 
 class Motion:

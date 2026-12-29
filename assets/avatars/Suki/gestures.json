@@ -1,0 +1,34 @@
+{
+  "confidence_minimum": 0.65,
+  "global_cooldown": 1.25,
+  "phrase_cooldown": 2.5,
+  "phrases": [
+    {
+      "phrase": "hola",
+      "choices": [
+        {"gesture":"smile","weight":40},
+        {"gesture":"nod","weight":30},
+        {"gesture":"raise_brow","weight":20},
+        {"gesture":"none","weight":10}
+      ]
+    },
+    {
+      "phrase": "no sé",
+      "choices": [
+        {"gesture":"look_side","weight":40},
+        {"gesture":"tilt","weight":30},
+        {"gesture":"squint","weight":20},
+        {"gesture":"none","weight":10}
+      ]
+    },
+    {
+      "phrase": "bonis",
+      "choices": [
+        {"gesture":"sweet_smile","weight":50},
+        {"gesture":"tilt","weight":25},
+        {"gesture":"happy_eyes","weight":20},
+        {"gesture":"sparkle","weight":5}
+      ]
+    }
+  ]
+}

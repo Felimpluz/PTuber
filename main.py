@@ -2,7 +2,7 @@
 import argparse
 import os
 import sys
-import time
+import math
 
 from src.config import WIDTH, HEIGHT, FPS, SUKI, DEFAULT_GAIN, DEFAULT_GATE
 
@@ -13,6 +13,7 @@ def parse_args():
     stages=p.add_mutually_exclusive_group()
     stages.add_argument("--mouth-only", action="store_true", help="prueba aislada: inmoviliza el cuerpo y la cabeza")
     stages.add_argument("--expression", action="store_true", help="etapa 2: reacción acústica de ojos y cabeza")
+    stages.add_argument("--words", action="store_true", help="etapa 3: gestos por palabras reconocidas localmente")
     p.add_argument("--device", type=int, help="índice de micrófono (ver --list-devices)")
     p.add_argument("--list-devices", action="store_true")
     p.add_argument("--gate", type=float, default=DEFAULT_GATE)
@@ -38,6 +39,10 @@ def main():
     from src.physics import Motion, ExpressionMotion, mouth_only_pose
     from src.prosody import Prosody, expression_demo
     from src.renderer import Renderer
+    from src.words import SpeechWorker,WordEvent
+    from src.gestures import GesturePolicy,overlay,LABELS
+    from src.config import ROOT
+    expression_enabled=args.expression or args.words
     if args.list_devices:
         try:
             devices = input_devices()
@@ -59,14 +64,24 @@ def main():
     clock = pygame.time.Clock()
     renderer = Renderer(Avatar(SUKI))
     analysis = Analyzer(args.gate,args.gain)
-    motion = ExpressionMotion() if args.expression else Motion()
-    prosody=Prosody() if args.expression else None
+    motion = ExpressionMotion() if expression_enabled else Motion()
+    prosody=Prosody() if expression_enabled else None
     state=None
     mic = Microphone(args.device)
     demo=args.demo
     hud=not args.hide_hud
     bg=("purple","green","black","white").index(args.background)
+    policy=GesturePolicy(SUKI/"gestures.json",seed=17 if demo else None) if args.words else None
+    worker=SpeechWorker(ROOT/"models"/"vosk-model-small-es-0.42",policy.phrases,policy.confidence) if policy else None
+    if worker:
+        mic.word_sink=worker.submit
+    demo_events=[(1.2,"hola"),(4.0,"no sé"),(7.0,"bonis"),(10.5,"hola"),(13.5,"bonis"),(16.5,"no sé")]
+    demo_period=20
+    demo_cursor=-1
+    recent_energy=0.0
+    word_status=""
     if not demo:
+        if worker:worker.start();worker.resume()
         mic.start()
         if mic.error:
             print(f"Micrófono no disponible: {mic.error}. Usa D para probar la animación.")
@@ -96,24 +111,32 @@ def main():
                         calibration=None
                         voice_cal=None
                         whisper_cal=None
-                        if demo: mic.stop()
-                        else: mic.start()
+                        if demo:
+                            mic.stop()
+                            if worker:worker.pause()
+                        else:
+                            if worker:worker.start();worker.resume()
+                            mic.start()
                     elif k==pygame.K_m:
                         demo=False
                         calibration=None
                         voice_cal=None
                         whisper_cal=None
-                        if mic.active: mic.stop()
-                        else: mic.start()
+                        if mic.active:
+                            mic.stop()
+                            if worker:worker.pause()
+                        else:
+                            if worker:worker.start();worker.resume()
+                            mic.start()
                     elif k==pygame.K_c and mic.active and not demo:
                         calibration=(elapsed+2.0,[])
                         voice_cal=None
                         whisper_cal=None
-                    elif k==pygame.K_v and args.expression and mic.active and not demo:
+                    elif k==pygame.K_v and expression_enabled and mic.active and not demo:
                         voice_cal=(elapsed+3.0,[])
                         calibration=None
                         whisper_cal=None
-                    elif k==pygame.K_w and args.expression and mic.active and not demo:
+                    elif k==pygame.K_w and expression_enabled and mic.active and not demo:
                         whisper_cal=(elapsed+3.0,[])
                         voice_cal=None
                         calibration=None
@@ -126,7 +149,7 @@ def main():
                 samples,rate=expression_demo(elapsed) if args.expression else demo_samples(elapsed-dt)
             else:
                 samples,rate=mic.read()
-            features=analysis.analyze(samples,rate,weak_voice=args.expression)
+            features=analysis.analyze(samples,rate,weak_voice=expression_enabled)
             if calibration is not None:
                 end, readings=calibration
                 if len(samples): readings.append(features.rms)
@@ -147,14 +170,34 @@ def main():
                     ok=prosody.calibrate_whisper(readings,analysis.noise_floor)
                     print("Referencia de susurro calibrada." if ok else "Susurro no distinguible del ruido. Repite C y W en un lugar tranquilo.")
                     whisper_cal=None
-            if args.expression:
+            if expression_enabled:
                 state=prosody.update(features,dt,analysis.gate,analysis.noise_floor)
                 pose=motion.update(features,state,dt)
             else:
                 pose=motion.update(features,dt)
             if args.mouth_only:
                 pose=mouth_only_pose(pose)
-            status=("BOCA · " if args.mouth_only else "EXPRESIÓN · " if args.expression else "")
+            word_event=""
+            if policy:
+                recent_energy=max(features.energy,recent_energy*math.exp(-dt*.9))
+                if demo:
+                    cycle=int(elapsed/demo_period)
+                    due=[(cycle*len(demo_events)+i, phrase) for i,(tm,phrase) in enumerate(demo_events)
+                         if elapsed% demo_period>=tm and cycle*len(demo_events)+i>demo_cursor]
+                    for cursor,phrase in due:
+                        policy.react(WordEvent(phrase,1.0),elapsed,recent_energy)
+                        demo_cursor=cursor
+                    word_status="DEMO DE PALABRAS · eventos simulados"
+                else:
+                    for event in worker.poll():
+                        if mic.active:policy.react(event,elapsed,recent_energy)
+                    word_status=worker.status if mic.active else "Palabras pausadas"
+                    if worker.error:word_status+=" · Preparar-Palabras.bat"
+                if policy.recent is not None:
+                    g=policy.recent
+                    word_event=f"«{g.phrase}» → {LABELS[g.name]} ({g.confidence:.0%})"
+                pose=overlay(pose,policy.current(elapsed),elapsed)
+            status=("BOCA · " if args.mouth_only else "PALABRAS · " if args.words else "EXPRESIÓN · " if args.expression else "")
             status+=("DEMO: señal simulada" if demo else mic.status)
             renderer.draw(screen,pose,features,background=bg,show_hud=hud,
                           status=status,gain=analysis.gain,gate=analysis.gate,
@@ -162,7 +205,7 @@ def main():
                           calibrating=calibration is not None,
                           voice_calibrating=voice_cal is not None,
                           whisper_calibrating=whisper_cal is not None,
-                          expression=state)
+                          expression=state,word_status=word_status,word_event=word_event)
             pygame.display.flip()
             frame+=1
             if args.frames and frame>=args.frames:
@@ -171,6 +214,7 @@ def main():
             pygame.image.save(screen,args.snapshot)
     finally:
         mic.stop()
+        if worker:worker.stop()
         pygame.quit()
     print(f"PTuber cerrado correctamente; {frame} cuadros.")
     return 0
