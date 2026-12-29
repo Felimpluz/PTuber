@@ -192,12 +192,18 @@ class SpeechWorker:
             resampler=None;self.status="Reconocimiento local listo · rápido (experimental)" if self.fast else "Reconocimiento local listo"
             while not self.stop_event.is_set():
                 if self.reset_event.is_set():
-                    self._clear(self.audio);rec=new_rec();fast_events.reset();segment.clear();overflow=False;resampler=None;self.reset_event.clear()
+                    self._clear(self.audio)
+                    if self.fast:rec.Reset()
+                    else:rec=new_rec()
+                    fast_events.reset();segment.clear();overflow=False;resampler=None;self.reset_event.clear()
                 try:y,rate=self.audio.get(timeout=.1)
                 except queue.Empty:continue
                 if self.stop_event.is_set() or not self.enabled:continue
                 if resampler is None or resampler.source_rate!=rate:
-                    resampler=StreamingResampler(rate);rec=new_rec();fast_events.reset();segment.clear();overflow=False
+                    resampler=StreamingResampler(rate)
+                    if self.fast:rec.Reset()
+                    else:rec=new_rec()
+                    fast_events.reset();segment.clear();overflow=False
                 pcm=resampler.push(y)
                 if not pcm:continue
                 if self.fast:
@@ -207,7 +213,8 @@ class SpeechWorker:
                         if not self.enabled or self.reset_event.is_set():break
                         try:self.events.put_nowait(event)
                         except queue.Full:break
-                    if final:rec=new_rec()
+                    # Result() closes the segment; AcceptWaveform starts the next one.
+                    # Keep the grammar and decoder instead of rebuilding each phrase.
                     continue
                 if not overflow:
                     if len(segment)+len(pcm)<=192000:segment.extend(pcm)

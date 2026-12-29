@@ -3,7 +3,7 @@ from io import BytesIO
 os.environ.setdefault("SDL_VIDEODRIVER","dummy")
 os.environ.setdefault("SDL_AUDIODRIVER","dummy")
 import pygame
-from src.obs_output import LocalBrowserOutput
+from src.obs_output import LocalBrowserOutput,FrameHub
 from src.renderer import Renderer
 from src.avatar import Avatar
 from src.config import SUKI_CLEAN
@@ -40,4 +40,13 @@ class BrowserOutputTests(unittest.TestCase):
             # No window is required for rendering the source Surface.
             self.assertEqual(pygame.display.get_surface().get_size(),(1,1))
         finally:stream.stop()
+    def test_reused_frames_preserve_alpha_and_bound_buffers(self):
+        hub=FrameHub(fps=30);surface=pygame.Surface((12,12),pygame.SRCALPHA)
+        for i in range(30):
+            hub.last_submit=-999;surface.fill((i,200,50,37+i))
+            self.assertTrue(hub.submit(surface))
+            frame=hub.queue.get_nowait()
+            self.assertEqual(pygame.image.tobytes(frame,"RGBA"),pygame.image.tobytes(surface,"RGBA"))
+            hub.free.put_nowait(frame)
+        self.assertEqual(hub.allocated,1)
 if __name__=="__main__":unittest.main()

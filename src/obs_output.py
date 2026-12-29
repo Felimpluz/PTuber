@@ -35,6 +35,7 @@ frame();
 class FrameHub:
     def __init__(self,fps=20):
         self.period=1/max(1,min(30,fps));self.queue=queue.Queue(maxsize=1)
+        self.free=queue.Queue(maxsize=2);self.allocated=0
         self.condition=threading.Condition()
         self.seq=0;self.frame=None;self.last_request=0.;self.last_submit=-999.
         self.closed=False;self.worker=None;self.error=None
@@ -46,11 +47,23 @@ class FrameHub:
         if self.closed or now-self.last_submit<self.period:return False
         if self.frame is not None and now-self.last_request>3.0:return False
         self.last_submit=now
-        if self.queue.full():
-            try:self.queue.get_nowait()
-            except queue.Empty:pass
-        try:self.queue.put_nowait(surface.copy())
-        except queue.Full:return False
+        # At most two native surfaces: one encoded and one queued. Recycle
+        # dropped frames immediately. Never write into an encoder-owned buffer.
+        try:slot=self.queue.get_nowait()
+        except queue.Empty:
+            try:slot=self.free.get_nowait()
+            except queue.Empty:
+                if self.allocated>=2:return False
+                slot=surface.copy();self.allocated+=1
+        if slot.get_size()!=surface.get_size() or slot.get_masks()!=surface.get_masks():
+            slot=surface.copy()
+        else:
+            dst=pygame.surfarray.pixels2d(slot);src=pygame.surfarray.pixels2d(surface)
+            try:dst[:]=src
+            finally:del src,dst
+        try:self.queue.put_nowait(slot)
+        except queue.Full:
+            self.free.put_nowait(slot);return False
         return True
     def _encode(self):
         while not self.closed:
@@ -64,6 +77,9 @@ class FrameHub:
                     self.frame=png;self.seq+=1;self.condition.notify_all()
             except Exception as e:
                 self.error=str(e)
+            finally:
+                try:self.free.put_nowait(surface)
+                except queue.Full:pass
     def get(self,after,timeout=1.0):
         with self.condition:
             self.last_request=time.monotonic()

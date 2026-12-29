@@ -52,6 +52,8 @@ def main():
     from src.physics import Motion, ExpressionMotion, BodyMotion, mouth_only_pose
     from src.prosody import Prosody, expression_demo
     from src.renderer import Renderer
+    from src.render_buffers import memory_error
+    from src.memory import commit_headroom_mib,enough_for_words,critically_low
     from src.words import SpeechWorker,WordEvent
     from src.gestures import GesturePolicy,overlay,LABELS
     from src.visemes import VisemeMotion,demo_viseme
@@ -75,7 +77,7 @@ def main():
         return 2
     pygame.display.init()
     pygame.font.init()
-    screen = pygame.display.set_mode((WIDTH,HEIGHT), pygame.RESIZABLE)
+    screen = pygame.display.set_mode((640,360) if args.low_cpu else (WIDTH,HEIGHT), pygame.RESIZABLE)
     pygame.display.set_caption("PTuber | Suki")
     clock = pygame.time.Clock()
     clean_art=args.full and not args.original_art
@@ -107,6 +109,11 @@ def main():
     worker=SpeechWorker(ROOT/"models"/"vosk-model-small-es-0.42",policy.phrases,policy.confidence,fast=fast_words) if policy else None
     if worker:
         mic.word_sink=worker.submit
+    memory_notice=""
+    if not demo and worker and not enough_for_words(commit_headroom_mib()):
+        words_enabled=False
+        memory_notice="Palabras pausadas: poca memoria (P para reintentar)"
+        print(memory_notice,flush=True)
     demo_events=[(1.2,"hola"),(4.0,"no sé"),(7.0,"bonis"),(10.5,"hola"),(13.5,"bonis"),(16.5,"no sé")]
     demo_period=20
     if args.full:
@@ -131,6 +138,14 @@ def main():
     running=True
     features=Voice()
     qa_minimized=False
+    last_memory_check=-99.
+    def reduce_memory():
+        nonlocal words_enabled,memory_notice
+        renderer.reduce_memory()
+        if worker:worker.stop();words_enabled=False
+        if policy:policy.active=None;policy.recent=None
+        memory_notice="Modo ligero: memoria insuficiente; reinicia PTuber tras liberar memoria"
+        print(memory_notice,flush=True)
     try:
         while running:
             dt=1/args.fps if args.headless and args.frames else clock.tick(args.fps)/1000
@@ -139,9 +154,13 @@ def main():
                 elapsed>=args.qa_minimize_after and not qa_minimized):
                 qa_minimized=True
                 print("QA: iconify",pygame.display.iconify(),flush=True)
+            if not demo and elapsed-last_memory_check>=2:
+                last_memory_check=elapsed
+                if critically_low(commit_headroom_mib()) and not renderer.low_memory:reduce_memory()
             average_dt=average_dt*.94+dt*.06
-            if args.low_cpu or (frame>30 and average_dt>.043):renderer.hair_stride=2
-            elif average_dt<.038:renderer.hair_stride=1
+            if args.low_cpu or (frame>30 and average_dt>.060):renderer.hair_stride=3
+            elif frame>30 and average_dt>.038:renderer.hair_stride=2
+            elif average_dt<.035:renderer.hair_stride=1
             for event in pygame.event.get():
                 if event.type==pygame.QUIT:
                     running=False
@@ -163,6 +182,9 @@ def main():
                     elif k==pygame.K_g: bg=(bg+1)%len(renderer.backgrounds)
                     elif k==pygame.K_p and worker:
                         words_enabled=not words_enabled
+                        if words_enabled and not demo and not enough_for_words(commit_headroom_mib()):
+                            words_enabled=False;memory_notice="Palabras pausadas: poca memoria (P para reintentar)"
+                        elif words_enabled:memory_notice=""
                         if words_enabled and mic.active and not demo:worker.start();worker.resume()
                         else:worker.pause()
                         if not words_enabled:policy.active=None;policy.recent=None
@@ -285,28 +307,37 @@ def main():
             status+=("DEMO: señal simulada" if demo else mic.status)
             if isinstance(motion,BodyMotion):status+=" · "+motion.style_name+" (B)"+(" · Ritmo rápido" if motion.rhythm>.45 else "")
             if renderer.hair_memory_fallback:status+=" · Cabello ligero (memoria)"
-            if browser_output:
-                # Render to independent RGBA surface even if SDL/Windows has
-                # stopped showing the preview. No audio leaves this process.
-                renderer.draw(output_surface,pose,features,show_hud=False,transparent=True)
-                browser_output.submit(output_surface)
-                if not minimized:
-                    screen.fill(renderer.backgrounds[bg])
-                    screen.blit(pygame.transform.smoothscale(output_surface,screen.get_size()),(0,0))
-                    if hud:
-                        renderer.hud(screen,features,status+" | OBS: "+browser_output.url,analysis.gain,analysis.gate,
-                                     "" if demo else mic.name,calibration is not None,
-                                     voice_cal is not None,whisper_cal is not None,state,word_status,word_event)
+            if memory_notice:word_status=memory_notice
+            try:
+                if browser_output:
+                    # Render to independent RGBA surface even if SDL/Windows has
+                    # stopped showing the preview. No audio leaves this process.
+                    renderer.draw(output_surface,pose,features,show_hud=False,transparent=True)
+                    browser_output.submit(output_surface)
+                    if not minimized:
+                        screen.fill(renderer.backgrounds[bg])
+                        screen.blit(renderer.scale_image(output_surface,screen.get_size()),(0,0))
+                        if hud:
+                            renderer.hud(screen,features,status+" | OBS: "+browser_output.url,analysis.gain,analysis.gate,
+                                         "" if demo else mic.name,calibration is not None,
+                                         voice_cal is not None,whisper_cal is not None,state,word_status,word_event)
+                        pygame.display.flip()
+                else:
+                    renderer.draw(screen,pose,features,background=bg,show_hud=hud,
+                                  status=status,gain=analysis.gain,gate=analysis.gate,
+                                  device_name="" if demo else mic.name,
+                                  calibrating=calibration is not None,
+                                  voice_calibrating=voice_cal is not None,
+                                  whisper_calibrating=whisper_cal is not None,
+                                  expression=state,word_status=word_status,word_event=word_event)
                     pygame.display.flip()
-            else:
-                renderer.draw(screen,pose,features,background=bg,show_hud=hud,
-                              status=status,gain=analysis.gain,gate=analysis.gate,
-                              device_name="" if demo else mic.name,
-                              calibrating=calibration is not None,
-                              voice_calibrating=voice_cal is not None,
-                              whisper_calibrating=whisper_cal is not None,
-                              expression=state,word_status=word_status,word_event=word_event)
-                pygame.display.flip()
+            except (MemoryError,pygame.error) as exc:
+                if not memory_error(exc):raise
+                if renderer.low_memory:
+                    print("PTuber: Windows no dispone de memoria suficiente para renderizar. Cierra aplicaciones o habilita la paginación antes de reintentar.",flush=True)
+                    return 3
+                reduce_memory()
+                continue
             frame+=1
             if args.frames and frame>=args.frames:
                 break

@@ -3,6 +3,7 @@ import math
 import pygame
 from src.hair import HairMesh,PAD
 from src.art import lit_variant
+from src.render_buffers import ScaleBuffers,TorsoMesh,memory_error
 
 
 def cubic(p0, p1, p2, p3, n=12):
@@ -53,9 +54,26 @@ class Renderer:
         self.blush_enabled=True
         self.blush_cache={}
         self.frame_index=0
+        self.scale_buffers=ScaleBuffers()
+        self.torso=TorsoMesh()
+        self.low_memory=False
+        self.mouth_cache={}
+        self.hud_surface=None
         self._font = pygame.font.Font(None, 22)
         self._small = pygame.font.Font(None, 19)
         self.backgrounds = [(34, 30, 50), (0, 255, 0), (0, 0, 0), (245, 245, 248)]
+
+    def reduce_memory(self):
+        self.low_memory=True
+        self.hair_motion=False
+        self.hair_frames.clear();self.hair_meshes.clear()
+        self.scale_buffers.clear();self.torso.clear()
+        self.scale_buffers.max_bytes=2*1024*1024;self.scale_buffers.max_items=16
+        self.blush_cache.clear();self.mouth_cache.clear()
+        self.lit_parts.clear();self.hud_surface=None
+
+    def scale_image(self,source,size):
+        return self.scale_buffers.scale(source,size,smooth=not self.low_memory)
 
     def material(self,name):
         original=self.avatar.parts[name].image
@@ -94,7 +112,7 @@ class Renderer:
                 screen.blit(img,(round(pos[0]),round(pos[1])))
             else:
                 center=rotate_point(pos[0]+img.get_width()/2,pos[1]+img.get_height()/2)
-                img=pygame.transform.rotozoom(img,-pose.tilt,1) if self.polished or self.clean_rig else pygame.transform.rotate(img,-pose.tilt)
+                img=pygame.transform.rotozoom(img,-pose.tilt,1) if (self.polished or self.clean_rig) and not self.low_memory else pygame.transform.rotate(img,-pose.tilt)
                 screen.blit(img,img.get_rect(center=(round(center[0]),round(center[1]))))
 
         def sprite(name, *, offset=(0,0), sx=None, sy=None, crop_y=1, pivot=None):
@@ -131,14 +149,14 @@ class Renderer:
                 iy = pivot + (iy-pivot)*crop_y
             size = (max(1, round(iw*sx*scale)), max(1, round(ih*sy*crop_y*scale)))
             pos = world_raw(ix, iy, *offset, sx, sy)
-            img = pygame.transform.smoothscale(texture, size)
+            img = self.scale_image(texture, size)
             blit_rotated(img,pos)
 
         def anchored(name, center_top, sx, sy, angle=0):
             part = self.avatar.parts[name]
             texture=self.material(name)
             iw, ih = texture.get_size()
-            img = pygame.transform.smoothscale(texture, (max(1, round(iw*sx*scale)),
+            img = self.scale_image(texture, (max(1, round(iw*sx*scale)),
                                                            max(1, round(ih*sy*scale))))
             x, y = center_top
             if abs(angle)<1e-7:
@@ -148,7 +166,7 @@ class Renderer:
                 half=img.get_height()/2
                 rad=math.radians(angle)
                 center=(x-half*math.sin(rad),y+half*math.cos(rad))
-                rot=pygame.transform.rotozoom(img,-angle,1) if self.polished or self.clean_rig else pygame.transform.rotate(img,-angle)
+                rot=pygame.transform.rotozoom(img,-angle,1) if (self.polished or self.clean_rig) and not self.low_memory else pygame.transform.rotate(img,-angle)
                 screen.blit(rot,rot.get_rect(center=(round(center[0]),round(center[1]))))
 
         body_x, body_y = self.rig["body_anchor"]
@@ -158,7 +176,8 @@ class Renderer:
         neck = world(body_x, body_y, sx=pose.head_sx, sy=pose.head_sy)
         body_sx, body_sy = body_scale*pose.body_sx, body_scale*pose.body_sy
         sprite("back_layer", offset=(pose.hair_lag-pose.x, 1.5*pose.voice+pose.hair_bob), sx=pose.head_sx, sy=pose.head_sy)
-        anchored("body", neck, body_sx, body_sy,pose.body_tilt)
+        neutral=(registration[0]+body_x*scale,registration[1]+body_y*scale)
+        self.torso.draw(screen,self.material("body"),neutral,neck,body_scale*scale,pose.body_sx,pose.body_sy,pose.body_tilt,self.scale_buffers,self.low_memory)
         ax, ay = self.rig["accessory_anchor"]
         scarf_scale = self.rig.get("accessory_scale",1.18)
         off_x=(ax-body_x)*scale*pose.body_sx
@@ -228,7 +247,11 @@ class Renderer:
             cx, cy = world_raw(mouth_x, mouth_y, sx=pose.head_sx, sy=pose.head_sy)
             mw = max(6, round((19 + 8*pose.mouth_wide + 3*pose.mouth_open)*scale*pose.mouth_width_scale))
             mh = max(4, round((2 + 29*pose.mouth_open)*scale*pose.mouth_height_scale))
-            lip = rounded_w_mouth(mw,mh)
+            key=(mw,mh)
+            if key not in self.mouth_cache:
+                if len(self.mouth_cache)>=48:self.mouth_cache.clear()
+                self.mouth_cache[key]=rounded_w_mouth(mw,mh)
+            lip=self.mouth_cache[key]
             # Source registration bounds are entirely inside the white face,
             # between the two eyes and above the chin. A loud input cannot
             # carry the mouth past the outline, even while the head stretches.
@@ -280,8 +303,10 @@ class Renderer:
 
     def hud(self, screen, f, status, gain, gate, device_name, calibrating, voice_calibrating=False, whisper_calibrating=False, expression=None, word_status="",word_event=""):
         w,h=screen.get_size()
-        pane=pygame.Surface((w,94), pygame.SRCALPHA)
-        pane.fill((22,18,34,230))
+        if self.hud_surface is None or self.hud_surface.get_width()!=w:
+            self.hud_surface=pygame.Surface((w,94), pygame.SRCALPHA)
+            self.hud_surface.fill((22,18,34,230))
+        pane=self.hud_surface
         screen.blit(pane,(0,h-94))
         def label(line,x,y,color=(229,221,247), small=False):
             screen.blit((self._small if small else self._font).render(line,True,color),(x,y))

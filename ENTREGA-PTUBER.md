@@ -24,7 +24,7 @@ Si el PC se ralentiza al combinar OBS y el juego, pulsa J para desactivar solame
 - M: micrófono; D: demo; P: reconocimiento de palabras.
 - C: silencio; V: voz normal y ganancia; +/-: ajuste manual.
 - 1–5: calibran A/E/I/O/U de forma opcional.
-- B: expresividad Suave, Vivo, Expresivo. H: acabado. J: movimiento secundario de cabello. R: rubor.
+- B: expresividad Suave, Vivo, Expresivo, Caricatura. H: acabado. J: movimiento secundario de cabello. R: rubor.
 - Esc: cerrar.
 
 El dibujo original también está disponible con **PTuber-Original.bat**. Las dos versiones y sus diez capas son independientes.
@@ -35,4 +35,7 @@ PTuber es un proyecto de Felimpluz. Incluye Python (Python Software Foundation),
 Ideas para una futura versión (no implementadas): eventos reales de Twitch como bits y suscripciones, animaciones opcionales y conexión únicamente con autorización de la streamer.
 
 ### Alternativa a captura de ventana
-Cuando se incluya el lanzador **PTuber-OBS-Navegador.bat**, puedes usar una fuente Navegador de OBS con `http://127.0.0.1:8765/` (640 × 360). La animación tiene transparencia y continúa con la ventana minimizada. No cierres PTuber. La dirección es local a cada PC, no un sitio web público.
+Con el lanzador **PTuber-OBS-Navegador.bat**, puedes usar una fuente Navegador de OBS con `http://127.0.0.1:8765/` (640 × 360). La animación tiene transparencia y continúa con la ventana minimizada. No cierres PTuber. La dirección es local a cada PC, no un sitio web público.
+
+### Si Windows agota la memoria
+PTuber pausa el reconocimiento de palabras si hay poco margen de memoria virtual y protege el renderizado con un modo ligero. La boca y las expresiones acústicas no dependen del reconocimiento de palabras. Una reserva insuficiente de Windows puede impedir incluso la ejecución de aplicaciones ligeras; libera memoria o usa un archivo de paginación administrado por el sistema, y vuelve a abrir PTuber. El modo **PTuber-Ligero.bat** empieza en 640 × 360 y actualiza el movimiento secundario del cabello con menor frecuencia.
