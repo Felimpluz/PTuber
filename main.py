@@ -23,7 +23,7 @@ def parse_args():
     p.add_argument("--list-devices", action="store_true")
     p.add_argument("--gate", type=float, default=DEFAULT_GATE)
     p.add_argument("--gain", type=float, default=DEFAULT_GAIN)
-    p.add_argument("--fps", type=int, choices=(30,60), default=FPS)
+    p.add_argument("--fps", type=int, choices=(FPS,), default=FPS)
     p.add_argument("--background", choices=("purple","green","black","white"), default="purple")
     p.add_argument("--browser-output",action="store_true",help="fuente OBS transparente local que no depende de la ventana")
     p.add_argument("--browser-port",type=int,default=8765)
@@ -51,7 +51,7 @@ def main():
     from src.avatar import Avatar
     from src.physics import Motion, ExpressionMotion, BodyMotion, mouth_only_pose
     from src.prosody import Prosody, expression_demo
-    from src.renderer import Renderer
+    from src.renderer import Renderer,HUD_HEIGHT
     from src.render_buffers import memory_error
     from src.memory import commit_headroom_mib,enough_for_words,critically_low
     from src.words import SpeechWorker,WordEvent
@@ -77,7 +77,7 @@ def main():
         return 2
     pygame.display.init()
     pygame.font.init()
-    screen = pygame.display.set_mode((640,360) if args.low_cpu else (WIDTH,HEIGHT), pygame.RESIZABLE)
+    screen = pygame.display.set_mode((WIDTH,HEIGHT))
     pygame.display.set_caption("PTuber | Suki")
     clock = pygame.time.Clock()
     clean_art=args.full and not args.original_art
@@ -90,8 +90,8 @@ def main():
         try:
             browser_output=LocalBrowserOutput(args.browser_port,args.browser_fps)
             browser_output.start()
-            output_surface=pygame.Surface((640,360),pygame.SRCALPHA)
-            print(f"Fuente de navegador OBS: {browser_output.url} | 640 x 360 | {args.browser_fps} FPS | transparente")
+            output_surface=pygame.Surface((WIDTH,HEIGHT),pygame.SRCALPHA)
+            print(f"Fuente de navegador OBS: {browser_output.url} | {WIDTH} x {HEIGHT} | {args.browser_fps} FPS | transparente")
         except (OSError,OverflowError) as error:
             print(f"No se pudo abrir la salida local de OBS: {error}. Prueba otro --browser-port.")
             pygame.quit();return 2
@@ -316,7 +316,10 @@ def main():
                     browser_output.submit(output_surface)
                     if not minimized:
                         screen.fill(renderer.backgrounds[bg])
-                        screen.blit(renderer.scale_image(output_surface,screen.get_size()),(0,0))
+                        if hud:
+                            ph=HEIGHT-HUD_HEIGHT;pw=round(ph*WIDTH/HEIGHT)
+                            screen.blit(renderer.scale_image(output_surface,(pw,ph)),((WIDTH-pw)//2,0))
+                        else:screen.blit(output_surface,(0,0))
                         if hud:
                             renderer.hud(screen,features,status+" | OBS: "+browser_output.url,analysis.gain,analysis.gate,
                                          "" if demo else mic.name,calibration is not None,
