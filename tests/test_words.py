@@ -1,7 +1,7 @@
 import json,math,time,unittest
 import numpy as np
 from src.config import ROOT,SUKI
-from src.words import WordEvent, extract_events, StreamingResampler, SpeechWorker
+from src.words import WordEvent, extract_events, StreamingResampler, SpeechWorker, validated_bonis
 from src.gestures import Gesture,GesturePolicy,overlay,DURATION
 from src.physics import Pose
 
@@ -19,6 +19,19 @@ class WordTests(unittest.TestCase):
         self.assertEqual([e.phrase for e in extract_events(event_result("no","sé","porque"),PHRASES)],["no sé"])
         self.assertEqual([e.phrase for e in extract_events(event_result("no","se"),PHRASES)],["no sé"])
         self.assertEqual(extract_events(event_result("no","se","puede"),PHRASES),[])
+    def test_bonis_fallback_needs_low_confidence_overlap(self):
+        weak={"result":[{"word":"bombones","conf":.34,"start":.09,"end":.72}]}
+        focus=[json.dumps({"result":[{"word":"bonis","conf":.98,"start":.18,"end":.66}]})]
+        self.assertEqual(validated_bonis(weak,focus).phrase,"bonis")
+        high={"result":[{"word":"bombones","conf":.94,"start":.09,"end":.72}]}
+        self.assertIsNone(validated_bonis(high,focus))
+        distant={"result":[{"word":"otro","conf":.34,"start":1.8,"end":2.3}]}
+        self.assertIsNone(validated_bonis(distant,focus))
+    def test_bonis_fallback_rejects_uncertain_or_short_token(self):
+        weak={"result":[{"word":"x","conf":.34,"start":.09,"end":.72}]}
+        for conf,end in [(.6,.68),(.99,.16)]:
+            focus=[json.dumps({"result":[{"word":"bonis","conf":conf,"start":.1,"end":end}]})]
+            self.assertIsNone(validated_bonis(weak,focus))
     def test_partial_ignored(self):
         self.assertEqual(extract_events('{"partial":"hola"}',PHRASES),[])
     def test_resampling_counts(self):

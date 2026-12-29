@@ -37,6 +37,46 @@ def extract_events(raw_result, phrases, confidence=.65):
             if score>=confidence:events.append(WordEvent(phrase,score))
     return events
 
+def low_confidence_intervals(result, threshold=.65):
+    try:
+        data=json.loads(result) if isinstance(result,str) else result
+        return [(float(w["start"]),float(w["end"])) for w in data.get("result",[])
+                if float(w.get("conf",0))<threshold and w["end"]>w["start"]]
+    except (ValueError,TypeError,KeyError,AttributeError):
+        return []
+
+
+def validated_bonis(full_result, focused_results):
+    """A focused grammar can force a word; require time overlap with a
+    low-confidence interval in unrestricted dictation before accepting it."""
+    low=low_confidence_intervals(full_result)
+    if not low:return None
+    for result in focused_results:
+        try:
+            for w in json.loads(result).get("result",[]):
+                if normalized(w.get("word",""))!="bonis" or float(w.get("conf",0))<.85:
+                    continue
+                start,end=float(w["start"]),float(w["end"])
+                duration=end-start
+                if not .20<=duration<=1.2:continue
+                if any(max(0,min(end,b)-max(start,a))/duration>=.40 for a,b in low):
+                    return WordEvent("bonis",min(.89,float(w["conf"])))
+        except (ValueError,TypeError,KeyError,AttributeError):
+            continue
+    return None
+
+
+def bonis_second_pass(model, pcm, full_result):
+    if not low_confidence_intervals(full_result) or len(pcm)>192000:return None
+    from vosk import KaldiRecognizer
+    rec=KaldiRecognizer(model,16000,json.dumps(["bonis","[unk]"]))
+    rec.SetWords(True);results=[]
+    for i in range(0,len(pcm),3200):
+        if rec.AcceptWaveform(pcm[i:i+3200]):results.append(rec.Result())
+    results.append(rec.FinalResult())
+    return validated_bonis(full_result,results)
+
+
 class StreamingResampler:
     """Sample position is preserved across arbitrary callback block sizes."""
     def __init__(self,source_rate,target_rate=16000):
@@ -67,7 +107,7 @@ class StreamingResampler:
 
 class SpeechWorker:
     """Bounded worker; accepts only short in-memory sample blocks."""
-    def __init__(self,model_path,phrases,confidence=.65):
+    def __init__(self,model_path,phrases,confidence=.60):
         self.model_path=Path(model_path);self.phrases=tuple(phrases);self.confidence=confidence
         self.audio=queue.Queue(maxsize=30);self.events=queue.Queue(maxsize=12)
         self.stop_event=threading.Event();self.reset_event=threading.Event()
@@ -111,19 +151,35 @@ class SpeechWorker:
             self.vocabulary={p:all(model.vosk_model_find_word(w)>=0 or
                                    model.vosk_model_find_word(normalized(w))>=0 for w in p.split())
                              for p in self.phrases}
-            rec=KaldiRecognizer(model,16000);rec.SetWords(True)
+            def new_rec():
+                recognizer=KaldiRecognizer(model,16000);recognizer.SetWords(True);return recognizer
+            rec=new_rec()
+            segment=bytearray();overflow=False
             resampler=None;self.status="Reconocimiento local listo"
             while not self.stop_event.is_set():
                 if self.reset_event.is_set():
-                    self._clear(self.audio);rec.Reset();resampler=None;self.reset_event.clear()
+                    self._clear(self.audio);rec=new_rec();segment.clear();overflow=False;resampler=None;self.reset_event.clear()
                 try:y,rate=self.audio.get(timeout=.1)
                 except queue.Empty:continue
                 if self.stop_event.is_set() or not self.enabled:continue
                 if resampler is None or resampler.source_rate!=rate:
-                    resampler=StreamingResampler(rate);rec.Reset()
+                    resampler=StreamingResampler(rate);rec=new_rec();segment.clear();overflow=False
                 pcm=resampler.push(y)
-                if pcm and rec.AcceptWaveform(pcm):
-                    for event in extract_events(rec.Result(),self.phrases,self.confidence):
+                if not pcm:continue
+                if not overflow:
+                    if len(segment)+len(pcm)<=192000:segment.extend(pcm)
+                    else:segment.clear();overflow=True
+                if rec.AcceptWaveform(pcm):
+                    full=rec.Result()
+                    events=extract_events(full,self.phrases,self.confidence)
+                    if ("bonis" in self.phrases and not overflow and
+                        not any(e.phrase=="bonis" for e in events) and
+                        self.enabled and not self.reset_event.is_set()):
+                        extra=bonis_second_pass(model,bytes(segment),full)
+                        if extra is not None:events.append(extra)
+                    # Release transient PCM immediately: no file or transcript.
+                    segment.clear();overflow=False;rec=new_rec()
+                    for event in events:
                         if not self.enabled or self.reset_event.is_set():break
                         try:self.events.put_nowait(event)
                         except queue.Full:break

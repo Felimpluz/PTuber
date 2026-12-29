@@ -4,7 +4,7 @@ La boca y los estados previos se conservan. Esta prueba usa palabras
 reconocidas localmente por Vosk, sin cámara, sin API de pago y sin guardar
 audio ni transcriptos. El modelo español pesa aproximadamente 39 MB. Los
 tres términos «hola», «no sé» y «bonis» están en su vocabulario, aunque el
-reconocimiento acústico puede fallar con pronunciaciones distintas.
+reconocimiento acústico puede fallar con pronunciaciones distintas. Para «bonis» hay una segunda pasada enfocada solo si la transcripción general fue de baja confianza y ambas regiones coinciden en tiempo. No se fuerza el resultado de palabras normales.
 
 ## Preparación
 
