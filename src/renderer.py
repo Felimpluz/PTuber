@@ -11,17 +11,17 @@ def cubic(p0, p1, p2, p3, n=12):
 
 
 def rounded_w_mouth(width, height):
-    """Continuous feline W lip path (two rounded lower lobes), antialiased."""
+    """Catlike W on the upper lip and one soft U on the lower lip."""
     aa=4
     surface=pygame.Surface(((width+4)*aa,(height+4)*aa),pygame.SRCALPHA)
-    # Top edge is subtle; the bottom dips twice and rises at the center.
-    # Even at wide openings the distinctive rounded W remains in the silhouette.
-    segments=[((-1,-.25),(-.7,-.44),(-.34,-.47),(0,-.28)),
-              ((0,-.28),(.34,-.47),(.7,-.44),(1,-.25)),
-              ((1,-.25),(1,.28),(.83,.82),(.55,.82)),
-              ((.55,.82),(.30,.82),(.24,.30),(0,.30)),
-              ((0,.30),(-.24,.30),(-.30,.82),(-.55,.82)),
-              ((-.55,.82),(-.83,.82),(-1,.28),(-1,-.25))]
+    # Upper lip: two little rounded dips, lifted at the corners and center.
+    # Lower lip: one broad, rounded bowl; opening never creates two fangs.
+    segments=[((-1,-.42),(-.91,-.05),(-.70,.10),(-.49,.10)),
+              ((-.49,.10),(-.27,.10),(-.23,-.42),(0,-.42)),
+              ((0,-.42),(.23,-.42),(.27,.10),(.49,.10)),
+              ((.49,.10),(.70,.10),(.91,-.05),(1,-.42)),
+              ((1,-.42),(1,.26),(.68,.88),(0,.88)),
+              ((0,.88),(-.68,.88),(-1,.26),(-1,-.42))]
     def mapped(p):
         x,y=p;return (round((2+(x+1)*width/2)*aa),round((2+(y+.5)*height/1.5)*aa))
     points=[mapped(p) for seg in segments for p in cubic(*seg)]

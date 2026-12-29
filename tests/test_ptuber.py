@@ -194,13 +194,15 @@ class RigRenderTests(unittest.TestCase):
         xs,ys=np.where(diff)
         # All changed pixels remain within the localized mouth region.
         self.assertTrue(xs.min()>440 and xs.max()<495 and ys.min()>285 and ys.max()<335)
-    def test_rounded_w_has_two_lobes(self):
+    def test_rounded_w_on_top_and_single_u_below(self):
         mouth=rounded_w_mouth(34,23)
-        # At the lower lip the center is transparent while both rounded
-        # lobes stay filled: an ellipse would fill the middle.
-        self.assertGreater(mouth.get_at((9,20)).a,128)
-        self.assertGreater(mouth.get_at((29,20)).a,128)
-        self.assertLess(mouth.get_at((19,20)).a,32)
+        # Two upper dips, center peak, and one filled rounded lower bowl.
+        self.assertLess(mouth.get_at((10,8)).a,32)
+        self.assertGreater(mouth.get_at((19,8)).a,128)
+        self.assertLess(mouth.get_at((27,8)).a,32)
+        self.assertGreater(mouth.get_at((19,22)).a,128)
+        self.assertLess(mouth.get_at((6,22)).a,32)
+        self.assertLess(mouth.get_at((31,22)).a,32)
     def test_green_chroma(self):
         self.renderer.draw(self.screen,Motion().pose,Voice(),background=1,show_hud=False)
         self.assertEqual(self.screen.get_at((0,0))[:3],(0,255,0))

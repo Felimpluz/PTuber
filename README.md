@@ -8,7 +8,7 @@ conserva los anclajes del lienzo fuente. Los PNG originales se conservan.
 
 - Micrófono real vía SoundDevice: volumen RMS, umbral de silencio, energía,
   afinación aproximada en voz sonora y brillo espectral de la voz.
-- Boca de apertura y anchura continuas, con silueta W redondeada de Suki, ojos que parpadean, cejas, respiración,
+- Boca de apertura y anchura continuas, con labio superior W redondeado y labio inferior U de Suki, ojos que parpadean, cejas, respiración,
   respuesta corporal, squash & stretch y paralaje suave. No se alternan PNG de
   poses completas; se deforman y posicionan piezas independientes en tiempo real.
 - Calibración del silencio y sensibilidad, selección de dispositivo, modo demo
