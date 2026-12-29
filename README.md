@@ -22,6 +22,16 @@ fiable de fonemas/visemas o colocación vocal. No hay cámara, IA externa ni
 seguimiento facial. El soporte real del micrófono Windows aún requiere prueba
 en el PC objetivo; la ruta del callback y la animación sí están probadas.
 
+## Dirección del proyecto
+
+PTuber debe generar una actuación comparable a la expresividad de un VTuber
+sin cámara. La voz no permite conocer la posición real de la cabeza ni del
+cuerpo: el motor generará una actuación plausible basada en la prosodia
+(energía, cambios de tono relativos, ritmo, acentos, silencios y articulación).
+Después de validar la boca, se probarán por separado gestos de cabeza, mirada,
+cejas, cuerpo y transiciones elásticas, con control de intensidad para evitar
+vibración y movimientos aleatorios exagerados.
+
 ## Inicio en Windows
 
 Requiere Python 3.13 x64 (también funciona con una instalación compatible de

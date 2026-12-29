@@ -14,18 +14,23 @@ def rounded_w_mouth(width, height):
     """Catlike W on the upper lip and one soft U on the lower lip."""
     aa=4
     surface=pygame.Surface(((width+4)*aa,(height+4)*aa),pygame.SRCALPHA)
-    # Upper lip: two little rounded dips, lifted at the corners and center.
-    # Lower lip: one broad, rounded bowl; opening never creates two fangs.
-    segments=[((-1,-.42),(-.91,-.05),(-.70,.10),(-.49,.10)),
-              ((-.49,.10),(-.27,.10),(-.23,-.42),(0,-.42)),
-              ((0,-.42),(.23,-.42),(.27,.10),(.49,.10)),
-              ((.49,.10),(.70,.10),(.91,-.05),(1,-.42)),
-              ((1,-.42),(1,.26),(.68,.88),(0,.88)),
-              ((0,.88),(-.68,.88),(-1,.26),(-1,-.42))]
+    # Keep the curvature of the upper lip nearly constant in pixels instead
+    # of stretching it vertically with the mouth. The lower lip alone opens
+    # down. This avoids the frightening pointed shape at a loud syllable.
+    top = 2.0
+    depth = min(3.0, max(0.9, height * .19))
+    lo = height + 1.0
+    valley = top + depth
+    segments=[((-1,top),(-.91,valley),(-.72,valley),(-.49,valley)),
+              ((-.49,valley),(-.27,valley),(-.23,top),(0,top)),
+              ((0,top),(.23,top),(.27,valley),(.49,valley)),
+              ((.49,valley),(.72,valley),(.91,valley),(1,top)),
+              ((1,top),(1,lo*.68),(.68,lo),(0,lo)),
+              ((0,lo),(-.68,lo),(-1,lo*.68),(-1,top))]
     def mapped(p):
-        x,y=p;return (round((2+(x+1)*width/2)*aa),round((2+(y+.5)*height/1.5)*aa))
+        x,y=p;return (round((2+(x+1)*width/2)*aa),round(y*aa))
     points=[mapped(p) for seg in segments for p in cubic(*seg)]
-    pygame.draw.polygon(surface,(81,21,70),points)
+    pygame.draw.polygon(surface,(102,26,82),points)
     stroke=max(aa,round(1.6*aa))
     pygame.draw.lines(surface,(196,22,111),True,points,stroke)
     return pygame.transform.smoothscale(surface,(width+4,height+4))
@@ -115,10 +120,10 @@ class Renderer:
             # The reference mouth is a rounded W, never a generic oval.
             # Its dimensions vary continuously with amplitude and brightness.
             cx, cy = world(mouth_x, mouth_y, sx=pose.head_sx, sy=pose.head_sy)
-            mw = max(6, round((19 + 14*pose.mouth_wide + 4*pose.mouth_open)*scale))
-            mh = max(4, round((2 + 21*pose.mouth_open)*scale))
+            mw = max(6, round((21 + 13*pose.mouth_wide + 7*pose.mouth_open)*scale))
+            mh = max(4, round((2 + 32*pose.mouth_open)*scale))
             lip = rounded_w_mouth(mw,mh)
-            pos=lip.get_rect(center=(round(cx),round(cy+mh*.19)))
+            pos=lip.get_rect(midtop=(round(cx),round(cy-2.5*scale-max(0,mh-12*scale)*.37)))
             screen.blit(lip,pos)
             # Front hair occludes the face as in the supplied artwork.
         sprite("front_layer", offset=((pose.hair_lag-pose.x)*0.45, -0.8*pose.voice))

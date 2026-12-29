@@ -197,9 +197,9 @@ class RigRenderTests(unittest.TestCase):
     def test_rounded_w_on_top_and_single_u_below(self):
         mouth=rounded_w_mouth(34,23)
         # Two upper dips, center peak, and one filled rounded lower bowl.
-        self.assertLess(mouth.get_at((10,8)).a,32)
-        self.assertGreater(mouth.get_at((19,8)).a,128)
-        self.assertLess(mouth.get_at((27,8)).a,32)
+        self.assertLess(mouth.get_at((10,2)).a,32)
+        self.assertGreater(mouth.get_at((19,2)).a,128)
+        self.assertLess(mouth.get_at((27,2)).a,32)
         self.assertGreater(mouth.get_at((19,22)).a,128)
         self.assertLess(mouth.get_at((6,22)).a,32)
         self.assertLess(mouth.get_at((31,22)).a,32)
