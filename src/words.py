@@ -37,6 +37,35 @@ def extract_events(raw_result, phrases, confidence=.65):
             if score>=confidence:events.append(WordEvent(phrase,score))
     return events
 
+class FastWordEvents:
+    """Experimental low-latency keyword decoder; accepts provisional words.
+    Each occurrence is emitted once per recognizer segment, even if revised.
+    """
+    def __init__(self, phrases):
+        self.phrases=tuple(phrases)
+        self.emitted={}
+    def reset(self):
+        self.emitted.clear()
+    def push(self, raw, final=False):
+        try:
+            obj=json.loads(raw) if isinstance(raw,str) else raw
+            tokens=normalized(obj.get("text" if final else "partial","")).split()
+        except (ValueError,TypeError,AttributeError):
+            return []
+        counts={}
+        events=[]
+        for i in range(len(tokens)):
+            for phrase in self.phrases:
+                target=normalized(phrase).split()
+                if tokens[i:i+len(target)]!=target:continue
+                counts[phrase]=counts.get(phrase,0)+1
+                if counts[phrase]>self.emitted.get(phrase,0):
+                    self.emitted[phrase]=counts[phrase]
+                    events.append(WordEvent(phrase,1.0))
+        if final:self.reset()
+        return events
+
+
 def low_confidence_intervals(result, threshold=.65):
     try:
         data=json.loads(result) if isinstance(result,str) else result
@@ -107,8 +136,8 @@ class StreamingResampler:
 
 class SpeechWorker:
     """Bounded worker; accepts only short in-memory sample blocks."""
-    def __init__(self,model_path,phrases,confidence=.60):
-        self.model_path=Path(model_path);self.phrases=tuple(phrases);self.confidence=confidence
+    def __init__(self,model_path,phrases,confidence=.60,fast=False):
+        self.model_path=Path(model_path);self.phrases=tuple(phrases);self.confidence=confidence;self.fast=fast
         self.audio=queue.Queue(maxsize=30);self.events=queue.Queue(maxsize=12)
         self.stop_event=threading.Event();self.reset_event=threading.Event()
         self.thread=None;self.status="Palabras desactivadas";self.error=None
@@ -152,20 +181,34 @@ class SpeechWorker:
                                    model.vosk_model_find_word(normalized(w))>=0 for w in p.split())
                              for p in self.phrases}
             def new_rec():
-                recognizer=KaldiRecognizer(model,16000);recognizer.SetWords(True);return recognizer
+                if self.fast:
+                    recognizer=KaldiRecognizer(model,16000,json.dumps(list(self.phrases)+["[unk]"],ensure_ascii=False))
+                else:
+                    recognizer=KaldiRecognizer(model,16000)
+                recognizer.SetWords(True);return recognizer
             rec=new_rec()
+            fast_events=FastWordEvents(self.phrases)
             segment=bytearray();overflow=False
-            resampler=None;self.status="Reconocimiento local listo"
+            resampler=None;self.status="Reconocimiento local listo · rápido (experimental)" if self.fast else "Reconocimiento local listo"
             while not self.stop_event.is_set():
                 if self.reset_event.is_set():
-                    self._clear(self.audio);rec=new_rec();segment.clear();overflow=False;resampler=None;self.reset_event.clear()
+                    self._clear(self.audio);rec=new_rec();fast_events.reset();segment.clear();overflow=False;resampler=None;self.reset_event.clear()
                 try:y,rate=self.audio.get(timeout=.1)
                 except queue.Empty:continue
                 if self.stop_event.is_set() or not self.enabled:continue
                 if resampler is None or resampler.source_rate!=rate:
-                    resampler=StreamingResampler(rate);rec=new_rec();segment.clear();overflow=False
+                    resampler=StreamingResampler(rate);rec=new_rec();fast_events.reset();segment.clear();overflow=False
                 pcm=resampler.push(y)
                 if not pcm:continue
+                if self.fast:
+                    final=rec.AcceptWaveform(pcm)
+                    raw=rec.Result() if final else rec.PartialResult()
+                    for event in fast_events.push(raw,final=final):
+                        if not self.enabled or self.reset_event.is_set():break
+                        try:self.events.put_nowait(event)
+                        except queue.Full:break
+                    if final:rec=new_rec()
+                    continue
                 if not overflow:
                     if len(segment)+len(pcm)<=192000:segment.extend(pcm)
                     else:segment.clear();overflow=True

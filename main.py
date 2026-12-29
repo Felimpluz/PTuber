@@ -14,6 +14,7 @@ def parse_args():
     stages.add_argument("--mouth-only", action="store_true", help="prueba aislada: inmoviliza el cuerpo y la cabeza")
     stages.add_argument("--expression", action="store_true", help="etapa 2: reacción acústica de ojos y cabeza")
     stages.add_argument("--words", action="store_true", help="etapa 3: gestos por palabras reconocidas localmente")
+    p.add_argument("--fast-words", action="store_true", help="modo experimental: palabras provisionales sin filtro de confianza")
     p.add_argument("--device", type=int, help="índice de micrófono (ver --list-devices)")
     p.add_argument("--list-devices", action="store_true")
     p.add_argument("--gate", type=float, default=DEFAULT_GATE)
@@ -72,7 +73,7 @@ def main():
     hud=not args.hide_hud
     bg=("purple","green","black","white").index(args.background)
     policy=GesturePolicy(SUKI/"gestures.json",seed=17 if demo else None) if args.words else None
-    worker=SpeechWorker(ROOT/"models"/"vosk-model-small-es-0.42",policy.phrases,policy.confidence) if policy else None
+    worker=SpeechWorker(ROOT/"models"/"vosk-model-small-es-0.42",policy.phrases,policy.confidence,fast=args.fast_words) if policy else None
     if worker:
         mic.word_sink=worker.submit
     demo_events=[(1.2,"hola"),(4.0,"no sé"),(7.0,"bonis"),(10.5,"hola"),(13.5,"bonis"),(16.5,"no sé")]
@@ -195,7 +196,7 @@ def main():
                     if worker.error:word_status+=" · Preparar-Palabras.bat"
                 if policy.recent is not None:
                     g=policy.recent
-                    word_event=f"«{g.phrase}» → {LABELS[g.name]} ({g.confidence:.0%})"
+                    word_event=f"«{g.phrase}» → {LABELS[g.name]}" + (" (provisional)" if args.fast_words else f" ({g.confidence:.0%})")
                 pose=overlay(pose,policy.current(elapsed),elapsed)
             status=("BOCA · " if args.mouth_only else "PALABRAS · " if args.words else "EXPRESIÓN · " if args.expression else "")
             status+=("DEMO: señal simulada" if demo else mic.status)

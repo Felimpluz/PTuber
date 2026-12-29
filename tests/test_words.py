@@ -1,7 +1,7 @@
 import json,math,time,unittest
 import numpy as np
 from src.config import ROOT,SUKI
-from src.words import WordEvent, extract_events, StreamingResampler, SpeechWorker, validated_bonis
+from src.words import WordEvent, extract_events, StreamingResampler, SpeechWorker, validated_bonis, FastWordEvents
 from src.gestures import Gesture,GesturePolicy,overlay,DURATION
 from src.physics import Pose
 
@@ -34,6 +34,16 @@ class WordTests(unittest.TestCase):
             self.assertIsNone(validated_bonis(weak,focus))
     def test_partial_ignored(self):
         self.assertEqual(extract_events('{"partial":"hola"}',PHRASES),[])
+    def test_fast_partial_no_duplicate_final(self):
+        f=FastWordEvents(PHRASES)
+        self.assertEqual([e.phrase for e in f.push({"partial":"hola"})],["hola"])
+        self.assertEqual(f.push({"partial":"hola [unk]"}),[])
+        self.assertEqual(f.push({"text":"hola"},final=True),[])
+        self.assertEqual([e.phrase for e in f.push({"partial":"bonis"})],["bonis"])
+    def test_fast_no_confidence_or_ambiguity_filter(self):
+        f=FastWordEvents(PHRASES)
+        self.assertEqual([e.phrase for e in f.push({"partial":"no se puede"})],["no sé"])
+        self.assertEqual(f.push({"partial":"holanda"}),[])
     def test_resampling_counts(self):
         for rate in (44100,48000,16000):
             with self.subTest(rate=rate):

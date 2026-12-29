@@ -40,3 +40,10 @@ configuradas reconocidas, nunca conversaciones completas.
 
 Esta etapa no valida movimientos permanentes de torso/cabello. Próximo
 paso: respiración continua en reposo y movimiento corporal, ritmo y elasticidad.
+
+### Variante experimental de baja latencia
+`Prueba-Palabras-Rapida.bat`: activa gestos desde hipótesis parciales de un
+reconocedor limitado a las tres frases y palabras desconocidas. No espera
+la confirmación final ni filtra la confianza. Puede equivocarse
+(especialmente «no se puede» frente a «no sé»). No repite una detección al
+finalizar la misma frase. La prueba original sigue en modo preciso.
