@@ -13,6 +13,7 @@ def parse_args():
     stages=p.add_mutually_exclusive_group()
     stages.add_argument("--mouth-only", action="store_true", help="prueba aislada: inmoviliza el cuerpo y la cabeza")
     stages.add_argument("--expression", action="store_true", help="etapa 2: reacción acústica de ojos y cabeza")
+    stages.add_argument("--visemes", action="store_true", help="etapa 5: prueba aislada de formas acústicas de boca")
     stages.add_argument("--body", action="store_true", help="etapa 4: respiración e inercia corporal controlada por voz")
     stages.add_argument("--words", action="store_true", help="etapa 3: gestos por palabras reconocidas localmente")
     p.add_argument("--fast-words", action="store_true", help="modo experimental: palabras provisionales sin filtro de confianza")
@@ -43,8 +44,10 @@ def main():
     from src.renderer import Renderer
     from src.words import SpeechWorker,WordEvent
     from src.gestures import GesturePolicy,overlay,LABELS
+    from src.visemes import VisemeMotion,demo_viseme
     from src.config import ROOT
     expression_enabled=args.expression or args.words or args.body
+    visemes=VisemeMotion() if args.visemes else None
     if args.list_devices:
         try:
             devices = input_devices()
@@ -90,6 +93,8 @@ def main():
     calibration=None
     voice_cal=None
     whisper_cal=None
+    viseme_cal=None
+    viseme_note=""
     elapsed=0.0
     frame=0
     running=True
@@ -113,6 +118,7 @@ def main():
                         calibration=None
                         voice_cal=None
                         whisper_cal=None
+                        viseme_cal=None
                         if demo:
                             mic.stop()
                             if worker:worker.pause()
@@ -124,12 +130,17 @@ def main():
                         calibration=None
                         voice_cal=None
                         whisper_cal=None
+                        viseme_cal=None
                         if mic.active:
                             mic.stop()
                             if worker:worker.pause()
                         else:
                             if worker:worker.start();worker.resume()
                             mic.start()
+                    elif visemes and mic.active and not demo and k in (pygame.K_1,pygame.K_2,pygame.K_3,pygame.K_4,pygame.K_5):
+                        label="AEIOU"[k-pygame.K_1]
+                        viseme_cal=(label,elapsed+2.,[])
+                        viseme_note=f"Mantén {label} durante dos segundos"
                     elif k==pygame.K_c and mic.active and not demo:
                         calibration=(elapsed+2.0,[])
                         voice_cal=None
@@ -148,7 +159,7 @@ def main():
                         analysis.gain=max(0.5,analysis.gain-0.5)
             if not running: break
             if demo:
-                samples,rate=expression_demo(elapsed) if args.expression or args.body else demo_samples(elapsed-dt)
+                samples,rate=demo_viseme(elapsed) if visemes else expression_demo(elapsed) if args.expression or args.body else demo_samples(elapsed-dt)
             else:
                 samples,rate=mic.read()
             features=analysis.analyze(samples,rate,weak_voice=expression_enabled)
@@ -177,8 +188,16 @@ def main():
                 pose=motion.update(features,state,dt)
             else:
                 pose=motion.update(features,dt)
-            if args.mouth_only:
+            if args.mouth_only or visemes:
                 pose=mouth_only_pose(pose)
+            if visemes:
+                pose=visemes.update(pose,features,samples,rate,dt,analysis.gate)
+                if viseme_cal:
+                    label,end,readings=viseme_cal
+                    if elapsed>end-1.6 and visemes.f1f2:readings.append(visemes.f1f2)
+                    if elapsed>=end:
+                        viseme_note=(f"{label} calibrada" if visemes.calibrate(label,readings) else f"No detecté {label}. Repite.")
+                        viseme_cal=None
             word_event=""
             if policy:
                 recent_energy=max(features.energy,recent_energy*math.exp(-dt*.9))
@@ -199,7 +218,10 @@ def main():
                     g=policy.recent
                     word_event=f"«{g.phrase}» → {LABELS[g.name]}" + (" (provisional)" if args.fast_words else f" ({g.confidence:.0%})")
                 pose=overlay(pose,policy.current(elapsed),elapsed)
-            status=("BOCA · " if args.mouth_only else "PALABRAS · " if args.words else "CUERPO · " if args.body else "EXPRESIÓN · " if args.expression else "")
+            if visemes:
+                word_status=f"Forma aproximada: {visemes.label}" + (" · 1–5 calibran A E I O U" if not demo else " · DEMO")
+                word_event=viseme_note+(" | " if viseme_note else "")+("F1/F2: %d / %d Hz"%visemes.f1f2 if visemes.f1f2 else "")
+            status=("FONEMAS · " if visemes else "BOCA · " if args.mouth_only else "PALABRAS · " if args.words else "CUERPO · " if args.body else "EXPRESIÓN · " if args.expression else "")
             status+=("DEMO: señal simulada" if demo else mic.status)
             renderer.draw(screen,pose,features,background=bg,show_hud=hud,
                           status=status,gain=analysis.gain,gate=analysis.gate,
