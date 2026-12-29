@@ -25,6 +25,7 @@ def parse_args():
     p.add_argument("--gain", type=float, default=DEFAULT_GAIN)
     p.add_argument("--fps", type=int, choices=(30,60), default=FPS)
     p.add_argument("--background", choices=("purple","green","black","white"), default="purple")
+    p.add_argument("--body-style",choices=("suave","vivo","expresivo","caricatura"),default=None)
     p.add_argument("--low-cpu",action="store_true",help="actualizar malla de cabello con menor frecuencia")
     p.add_argument("--original-art",action="store_true",help="usar las piezas originales en modo completo")
     p.add_argument("--classic-art",action="store_true",help="conservar materiales planos originales")
@@ -76,7 +77,8 @@ def main():
     clean_art=args.full and not args.original_art
     renderer = Renderer(Avatar(SUKI_CLEAN if clean_art else SUKI),polished=args.full and not clean_art and not args.classic_art)
     analysis = Analyzer(args.gate,args.gain)
-    motion = BodyMotion(style=1 if args.full else 0,expressive_eyes=args.full,seed=17 if args.demo else None) if args.body or args.full else ExpressionMotion() if expression_enabled else Motion()
+    style=("suave","vivo","expresivo","caricatura").index(args.body_style) if args.body_style else (1 if args.full else 0)
+    motion = BodyMotion(style=style,expressive_eyes=args.full,seed=17 if args.demo else None) if args.body or args.full else ExpressionMotion() if expression_enabled else Motion()
     prosody=Prosody() if expression_enabled else None
     state=None
     mic = Microphone(args.device)
@@ -243,7 +245,7 @@ def main():
                 if policy.recent is not None:
                     g=policy.recent
                     word_event=f"«{g.phrase}» → {LABELS[g.name]}" + (" (provisional)" if fast_words else f" ({g.confidence:.0%})")
-                pose=overlay(pose,policy.current(elapsed),elapsed)
+                pose=overlay(pose,policy.current(elapsed),elapsed,motion.gesture_scale if isinstance(motion,BodyMotion) else 1.)
             if visemes and not args.full:
                 word_status=f"Forma aproximada: {visemes.label}" + (" · 1–5 calibran A E I O U" if not demo else " · DEMO")
                 word_event=viseme_note+(" | " if viseme_note else "")+("F1/F2: %d / %d Hz"%visemes.f1f2 if visemes.f1f2 else "")

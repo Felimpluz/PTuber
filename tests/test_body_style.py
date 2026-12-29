@@ -30,6 +30,7 @@ class BodyStyleTests(unittest.TestCase):
         a=BodyMotion();b=BodyMotion(style=1)
         self.assertEqual(b.style_name,"Vivo")
         self.assertEqual(b.cycle_style(),"Expresivo")
+        self.assertEqual(b.cycle_style(),"Caricatura")
         self.assertEqual(b.cycle_style(),"Suave")
         for i in range(120):
             f=Voice(.14,.55,220,.9,.35,True,.4)

@@ -228,7 +228,7 @@ class EyeActing:
 
 class BodyMotion:
     """Stage 4. Preserve the approved expression rig; add lived-in motion."""
-    STYLES=((0.0,"Suave"),(.9,"Vivo"),(1.35,"Expresivo"))
+    STYLES=((0.0,"Suave"),(.9,"Vivo"),(1.35,"Expresivo"),(1.35,"Caricatura"))
     def __init__(self,style=0,expressive_eyes=False,seed=None):
         self.expression=ExpressionMotion(enable_blink=not expressive_eyes)
         self.eye_acting=EyeActing(seed) if expressive_eyes else None
@@ -244,7 +244,7 @@ class BodyMotion:
         self.hair_end=Spring()
         self.scarf=Spring()
         self.turn=Spring()
-        self.style_index=max(0,min(2,int(style)))
+        self.style_index=max(0,min(len(self.STYLES)-1,int(style)))
         self.style_strength=self.STYLES[self.style_index][0]
         self.gesture_energy=0.0
         self.pulse=Spring()
@@ -259,9 +259,13 @@ class BodyMotion:
         self.rhythm_env=0.;self.rhythm_floor=0.;self.rhythm_peaks=deque()
         self.rhythm=0.;self.rhythm_ready=True;self.rhythm_side=1
         self.rhythm_impulse=Spring();self.rhythm_lean=Spring();self.rhythm_jump=0.
+        self.toon_strength=1.0 if self.style_index==3 else 0.
     @property
     def style_name(self):
         return self.STYLES[self.style_index][1]
+    @property
+    def gesture_scale(self):
+        return 1.+.75*self.toon_strength
     def cycle_style(self):
         self.style_index=(self.style_index+1)%len(self.STYLES)
         return self.style_name
@@ -326,6 +330,8 @@ class BodyMotion:
         # accents, release squash and an irregular idle weight shift.
         self.style_strength=approach(self.style_strength,self.STYLES[self.style_index][0],dt,4.5)
         strength=self.style_strength
+        self.toon_strength=approach(self.toon_strength,1. if self.style_index==3 else 0.,dt,5)
+        toon=self.toon_strength
         voiced=state.name in ("normal","strong","sustained")
         loud=max(e,max(0,min(1,(state.relative_db+17)/25))) if voiced else e*.35
         delta=loud-self.gesture_energy
@@ -343,10 +349,19 @@ class BodyMotion:
         p.y-=self.rhythm*accent_rhythm*(10+4*strength)
         p.x+=lean_rhythm*(3.9+strength)
         p.tilt+=strength*(1.8*weight_shift+1.8*pitch)*(.38 if held else 1)+2.6*lean_rhythm
+        # The optional cartoon profile exaggerates deliberate acoustic beats,
+        # not the quiet idle. Leave held notes, lip sync and torso geometry alone.
+        if not held:
+            animated=self.gesture_energy if voiced or self.gesture_energy>.08 else 0.
+            p.y-=toon*(5.5*animated+20*self.rhythm*accent_rhythm+11*punch)
+            p.x+=toon*(7.5*lean_rhythm+4.2*pitch*animated)
+            p.tilt+=toon*(4.4*lean_rhythm+4.7*pitch*animated)
+            p.head_sy*=1+.037*toon*punch
+            p.head_sx*=1-.023*toon*punch
         p.body_tilt=max(-12,min(12,p.body_tilt+strength*lower_lean))
         # The torso is a stable garment: transfer the elastic secondary
         # acting to the scarf, whose top attachment is fixed to the neck.
-        scarf_motion=strength*(.054*breath+.057*self.gesture_energy+.093*punch-.065*settle)+.035*breath+.055*a+.12*self.rhythm*accent_rhythm
+        scarf_motion=strength*(.054*breath+.057*self.gesture_energy+.093*punch-.065*settle)+.035*breath+.055*a+.12*self.rhythm*accent_rhythm+.11*toon*self.rhythm*accent_rhythm
         p.scarf_sy=max(.81,min(1.25,1+scarf_motion))
         p.scarf_sx=max(.82,min(1.20,1-.65*scarf_motion+.045*settle))
         p.body_sy=max(.96,min(1.055,1+.47*chest+.012*strength*breath))
@@ -371,6 +386,9 @@ class BodyMotion:
         p.hair_sway=max(-20,min(20,self.hair_tips.update(tip_drive,dt,1.35,.62)))
         p.hair_spread=max(-6,min(13,self.hair_fan.update(fan_drive,dt,1.9,.72)))
         p.hair_lift=max(-8,min(10,self.hair_end.update(end_drive,dt,1.6,.67)))
-        p.scarf_tilt=max(-11,min(11,self.scarf.update(-.92*p.body_tilt-.16*self.head_side.velocity-.16*strength*self.body_twist.velocity,dt,1.75,.66)))
+        p.scarf_tilt=max(-11-2*toon,min(11+2*toon,self.scarf.update(-.92*p.body_tilt-.16*self.head_side.velocity-.16*strength*self.body_twist.velocity,dt,1.75,.66)))
         if self.eye_acting:p=self.eye_acting.update(p,features,state,dt)
+        if toon and voiced and not held:
+            p.eye_open=max(.12,min(1.21,p.eye_open+.10*toon*punch+.05*toon*self.rhythm))
+            p.brow_left-=3.5*toon*punch;p.brow_right-=3.5*toon*punch
         return p

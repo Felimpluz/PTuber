@@ -53,11 +53,11 @@ class GesturePolicy:
         if self.active and t>=self.active.start+self.active.duration:self.active=None
         return self.active
 
-def overlay(base,g,t):
+def overlay(base,g,t,style_factor=1.):
     p=replace(base)
     if not g:return p
     progress=max(0,min(1,(t-g.start)/g.duration))
-    e=math.sin(math.pi*progress)*g.intensity
+    e=math.sin(math.pi*progress)*g.intensity*max(1,min(1.75,style_factor))
     name=g.name;side=g.side
     if g.phrase in ('bonis','qué lindo','me encanta','perdón') or name in ('sweet_smile','shy_bow','wink'):
         p.blush=max(p.blush,min(.95,e*.9))
@@ -105,7 +105,9 @@ def overlay(base,g,t):
     # Secondary layers should never detach when a word offsets the head.
     p.hair_lag=p.x+max(-4,min(4,p.hair_lag-p.x))
     p.hair_sway=max(-20,min(20,p.hair_sway-(p.tilt-base.tilt)*.85))
-    p.tilt=max(-13,min(13,p.tilt))
+    limit=13+5*max(0,min(1,(style_factor-1)/.75))
+    p.tilt=max(-limit,min(limit,p.tilt))
+    p.gaze_x=max(-11,min(11,p.gaze_x))
     p.body_sy=max(.96,min(1.055,p.body_sy))
     p.scarf_sy=max(.81,min(1.27,p.scarf_sy))
     return p
