@@ -10,7 +10,9 @@ from src.config import WIDTH, HEIGHT, FPS, SUKI, DEFAULT_GAIN, DEFAULT_GATE
 def parse_args():
     p = argparse.ArgumentParser(description="PTuber — avatar procedural 2D")
     p.add_argument("--demo", action="store_true", help="simulación de voz sin micrófono")
-    p.add_argument("--mouth-only", action="store_true", help="prueba aislada: inmoviliza el cuerpo y la cabeza")
+    stages=p.add_mutually_exclusive_group()
+    stages.add_argument("--mouth-only", action="store_true", help="prueba aislada: inmoviliza el cuerpo y la cabeza")
+    stages.add_argument("--expression", action="store_true", help="etapa 2: reacción acústica de ojos y cabeza")
     p.add_argument("--device", type=int, help="índice de micrófono (ver --list-devices)")
     p.add_argument("--list-devices", action="store_true")
     p.add_argument("--gate", type=float, default=DEFAULT_GATE)
@@ -33,7 +35,8 @@ def main():
     import pygame
     from src.audio import Analyzer, Microphone, Voice, demo_samples, input_devices
     from src.avatar import Avatar
-    from src.physics import Motion, mouth_only_pose
+    from src.physics import Motion, ExpressionMotion, mouth_only_pose
+    from src.prosody import Prosody, expression_demo
     from src.renderer import Renderer
     if args.list_devices:
         try:
@@ -56,7 +59,9 @@ def main():
     clock = pygame.time.Clock()
     renderer = Renderer(Avatar(SUKI))
     analysis = Analyzer(args.gate,args.gain)
-    motion = Motion()
+    motion = ExpressionMotion() if args.expression else Motion()
+    prosody=Prosody() if args.expression else None
+    state=None
     mic = Microphone(args.device)
     demo=args.demo
     hud=not args.hide_hud
@@ -66,6 +71,8 @@ def main():
         if mic.error:
             print(f"Micrófono no disponible: {mic.error}. Usa D para probar la animación.")
     calibration=None
+    voice_cal=None
+    elapsed=0.0
     frame=0
     running=True
     features=Voice()
@@ -74,6 +81,7 @@ def main():
             dt=clock.tick(args.fps)/1000
             if args.headless and args.frames:
                 dt=1/args.fps
+            elapsed+=dt
             for event in pygame.event.get():
                 if event.type==pygame.QUIT:
                     running=False
@@ -85,36 +93,59 @@ def main():
                     elif k==pygame.K_d:
                         demo=not demo
                         calibration=None
+                        voice_cal=None
                         if demo: mic.stop()
                         else: mic.start()
                     elif k==pygame.K_m:
                         demo=False
                         calibration=None
+                        voice_cal=None
                         if mic.active: mic.stop()
                         else: mic.start()
                     elif k==pygame.K_c and mic.active and not demo:
-                        calibration=(motion.t+2.0,[])
+                        calibration=(elapsed+2.0,[])
+                        voice_cal=None
+                    elif k==pygame.K_v and args.expression and mic.active and not demo:
+                        voice_cal=(elapsed+3.0,[])
+                        calibration=None
                     elif k in (pygame.K_PLUS,pygame.K_EQUALS,pygame.K_KP_PLUS):
                         analysis.gain=min(20,analysis.gain+0.5)
                     elif k in (pygame.K_MINUS,pygame.K_KP_MINUS):
                         analysis.gain=max(0.5,analysis.gain-0.5)
             if not running: break
-            samples, rate = demo_samples(motion.t) if demo else mic.read()
+            if demo:
+                samples,rate=expression_demo(elapsed) if args.expression else demo_samples(elapsed-dt)
+            else:
+                samples,rate=mic.read()
             features=analysis.analyze(samples,rate)
             if calibration is not None:
                 end, readings=calibration
                 if len(samples): readings.append(features.rms)
-                if motion.t>=end:
+                if elapsed>=end:
                     analysis.calibrate(readings)
                     calibration=None
-            pose=motion.update(features,dt)
+            if voice_cal is not None:
+                end, readings=voice_cal
+                readings.append(features)
+                if elapsed>=end:
+                    ok=prosody.calibrate(readings,analysis.gate)
+                    print("Referencia de voz calibrada." if ok else "No se detectó suficiente voz sonora; repite V.")
+                    voice_cal=None
+            if args.expression:
+                state=prosody.update(features,dt,analysis.gate)
+                pose=motion.update(features,state,dt)
+            else:
+                pose=motion.update(features,dt)
             if args.mouth_only:
                 pose=mouth_only_pose(pose)
+            status=("BOCA · " if args.mouth_only else "EXPRESIÓN · " if args.expression else "")
+            status+=("DEMO: señal simulada" if demo else mic.status)
             renderer.draw(screen,pose,features,background=bg,show_hud=hud,
-                          status=("BOCA · " if args.mouth_only else "")+("DEMO: señal simulada" if demo else mic.status),
-                          gain=analysis.gain,gate=analysis.gate,
+                          status=status,gain=analysis.gain,gate=analysis.gate,
                           device_name="" if demo else mic.name,
-                          calibrating=calibration is not None)
+                          calibrating=calibration is not None,
+                          voice_calibrating=voice_cal is not None,
+                          expression=state)
             pygame.display.flip()
             frame+=1
             if args.frames and frame>=args.frames:

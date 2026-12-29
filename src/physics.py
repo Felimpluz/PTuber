@@ -68,3 +68,52 @@ class Motion:
 def mouth_only_pose(pose):
     """Isolated lip test: preserve mouth parameters, freeze every other part."""
     return Pose(mouth_open=pose.mouth_open, mouth_wide=pose.mouth_wide)
+
+
+class ExpressionMotion:
+    """Stage 2: acoustic acting of eyes/head only; the mouth uses V1 unchanged."""
+    def __init__(self):
+        self.base=Motion()
+        self.pose=Pose()
+        self.previous="silence"
+        self.held=None
+
+    def update(self, features, state, dt):
+        dt=min(max(dt,0),.1)
+        base=self.base.update(features,dt)
+        p=self.pose
+        p.mouth_open=base.mouth_open
+        p.mouth_wide=base.mouth_wide
+        p.voice=base.voice
+        t=self.base.t
+        # Do not move the independent torso in this validation stage; it follows
+        # the neck anchor geometrically so cannot separate when the head moves.
+        p.body_sx=p.body_sy=1
+        targets={
+            "silence":(0,0,1,0,1,1),
+            "normal":(state.pitch_rel*8,-1.5*base.voice,1,-2*base.voice,1,1),
+            "whisper":(-2,3,.48,2,1,.997),
+            "strong":(2,-8,1.13,-7,1.018,1.022),
+            "sustained":(0,-2,1,-1,1,1)
+        }
+        if state.name=="sustained":
+            if self.previous!="sustained":
+                self.held=(p.x,p.y,max(.86,p.eye_open),p.brows,p.head_sx,p.head_sy)
+            tx,ty,eyes,brows,sx,sy=self.held
+        else:
+            self.held=None
+            tx,ty,eyes,brows,sx,sy=targets[state.name]
+            if state.name=="normal":
+                # A tiny pitch-led change, no metronomic sway or body jitter.
+                ty-=min(2.5,max(-1.5,state.pitch_rel*4))
+            if state.name!="strong":
+                eyes*=base.eye_open
+        p.x=approach(p.x,tx,dt,8)
+        p.y=approach(p.y,ty,dt,10)
+        p.eye_open=approach(p.eye_open,eyes,dt,18)
+        p.brows=approach(p.brows,brows,dt,10)
+        p.head_sx=approach(p.head_sx,sx,dt,9)
+        p.head_sy=approach(p.head_sy,sy,dt,9)
+        p.hair_lag=approach(p.hair_lag,p.x,dt,5)
+        self.previous=state.name
+        return p

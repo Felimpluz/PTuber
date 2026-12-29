@@ -17,6 +17,11 @@ class Voice:
     confidence: float = 0.0
     brightness: float = 0.0
     voiced: bool = False
+    low_fraction: float = 0.0
+
+    @property
+    def dbfs(self):
+        return max(-80.0, 20.0*math.log10(max(self.rms, 1e-4)))
 
 
 class Analyzer:
@@ -69,7 +74,9 @@ class Analyzer:
         mass = float(np.sum(power[band]))
         centroid = float(np.sum(freqs[band]*power[band])/mass) if mass > 1e-9 else 0
         brightness = float(np.clip((centroid-250)/3500, 0, 1))
-        return Voice(rms, energy, pitch, confidence, brightness, pitch > 0)
+        low = (freqs >= 80) & (freqs <= 500)
+        low_fraction = float(np.sum(power[low])/mass) if mass > 1e-9 else 0.0
+        return Voice(rms, energy, pitch, confidence, brightness, pitch > 0, low_fraction)
 
 
 class Microphone:

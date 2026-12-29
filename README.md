@@ -43,9 +43,7 @@ vibración y movimientos aleatorios exagerados.
 - Duda: pausas y expresiones como «eh», «mmm», «no sé» pueden activar una
   mirada lateral temporal. Son señales para la actuación, no inferencias de
   las emociones reales de la persona.
-- Palabras configurables: activar gestos definidos por el usuario mediante
-  reconocimiento local, con nivel de confianza, periodo de enfriamiento y
-  sin enviar grabaciones a un tercero.
+- Palabras configurables: reconocer expresiones naturales sin prefijo: por ejemplo «hola» (sonrisa 40%, asentir 30%, ceja 20%, ninguna 10%) y «no sé» (mirada lateral 40%, inclinación 30%, ojos entrecerrados 20%, ninguna 10%). Ponderar por prosodia, evitar repetir y aplicar enfriamiento, con reconocimiento local y sin enviar grabaciones a terceros.
 - Señales acústicas separadas: nivel en dBFS relativo al micrófono (no dB SPL
   físico sin calibración específica), tono relativo, resonancia/espectro,
   proporción de ruido/voz y duración. Capa de decisión expresiva sobre las
@@ -80,6 +78,20 @@ Para elegir un micrófono distinto:
 
 Cambia `2` por el número que corresponda en la lista real.
 
+## Etapa 2 — ojos y cabeza
+
+`Demo-Expresion.bat` recorre los estados con una señal sintética silenciosa.
+`Prueba-Expresion.bat` usa tu micrófono. Pulsa C para calibrar silencio y V
+para calibrar voz normal durante 3 segundos. En esta etapa el torso solo
+conserva el anclaje físico con la cabeza, no posee actuación propia.
+
+El HUD distingue cinco estados: silencio, voz normal, susurro probable,
+voz fuerte y nota sostenida. Muestra dBFS, variación relativa al nivel
+calibrado y fracción de energía en la banda grave 80–500 Hz. No pretende
+detectar emociones reales ni intensidad física de decibelios SPL.
+Lee `PRUEBAS-EXPRESION.md` para la validación exacta. La prueba de boca anterior
+sigue separada y sin cambios en su controlador.
+
 ## Controles
 
 | Tecla | Acción |
@@ -89,6 +101,7 @@ Cambia `2` por el número que corresponda en la lista real.
 | M | Apagar/encender entrada del micrófono |
 | D | Alternar demo silenciosa y micrófono |
 | C | Calibrar ruido de ambiente (guardar silencio 2 s) |
+| V | Etapa 2: calibrar voz normal (hablar 3 s) |
 | + / - | Ajustar sensibilidad |
 | Esc | Cerrar |
 

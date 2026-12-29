@@ -45,7 +45,7 @@ class Renderer:
         self.backgrounds = [(34, 30, 50), (0, 255, 0), (0, 0, 0), (245, 245, 248)]
 
     def draw(self, screen, pose, features, *, background=0, show_hud=True, status="", gain=1, gate=0,
-             muted=False, device_name="", calibrating=False):
+             muted=False, device_name="", calibrating=False, voice_calibrating=False, expression=None):
         screen.fill(self.backgrounds[background % len(self.backgrounds)])
         w, h = screen.get_size()
         # The rig scene fits in the window; measurements remain on the common
@@ -151,9 +151,9 @@ class Renderer:
             for pt in (points[0],points[-1]):
                 pygame.draw.circle(screen,(23,15,13),pt,max(1,width//2))
         if show_hud:
-            self.hud(screen, features, status, gain, gate, device_name, calibrating)
+            self.hud(screen, features, status, gain, gate, device_name, calibrating, voice_calibrating, expression)
 
-    def hud(self, screen, f, status, gain, gate, device_name, calibrating):
+    def hud(self, screen, f, status, gain, gate, device_name, calibrating, voice_calibrating=False, expression=None):
         w,h=screen.get_size()
         pane=pygame.Surface((w,94), pygame.SRCALPHA)
         pane.fill((22,18,34,230))
@@ -162,12 +162,20 @@ class Renderer:
             screen.blit((self._small if small else self._font).render(line,True,color),(x,y))
         label("PTuber  /  Suki",14,12)
         label(status + (" · " + device_name[:36] if device_name else ""),14,35, (111,231,178),True)
-        label("F1 HUD    G fondo    M micrófono    D demo    C calibrar    +/- sensibilidad",14,h-23, small=True)
+        label("F1 HUD    G fondo    M micrófono    D demo    C silencio    V voz normal    +/- sensibilidad" if expression else "F1 HUD    G fondo    M micrófono    D demo    C calibrar    +/- sensibilidad",14,h-23, small=True)
         rect=pygame.Rect(14,h-70,max(110,w//4),11)
         pygame.draw.rect(screen,(63,56,83),rect,border_radius=5)
         pygame.draw.rect(screen,(235,99,201),pygame.Rect(rect.x,rect.y,max(0,int(rect.w*f.energy)),rect.h),border_radius=5)
         hz=f"{f.pitch:.0f} Hz" if f.voiced else "— Hz"
         label(f"Voz {f.rms:.3f}  |  {hz}  |  Ganancia {gain:.1f}  |  Umbral {gate:.3f}",
               rect.right+16,h-73,small=True)
+        if expression is not None:
+            colors={"silence":(175,173,197),"normal":(111,231,178),"whisper":(141,190,251),
+                    "strong":(255,166,83),"sustained":(217,148,245)}
+            label(expression.label,14,58,colors[expression.name])
+            label(f"{expression.dbfs:.1f} dBFS | {expression.relative_db:+.1f} dB relativos | Graves {expression.low_fraction*100:.0f}% | {'CAL' if expression.calibrated else 'V: calibra'}",
+                  14,h-47,small=True)
         if calibrating:
-            label("Calibrando: guarda silencio 2 segundos",14,58,(250,206,97),True)
+            label("Calibrando: guarda silencio 2 segundos",205,58,(250,206,97),True)
+        elif voice_calibrating:
+            label("Habla en tu tono normal durante 3 s",205,58,(250,206,97),True)
