@@ -251,7 +251,7 @@ def main():
                 if viseme_note:word_event=viseme_note+(" | "+word_event if word_event else "")
             status=("COMPLETO · " if args.full else "FONEMAS · " if visemes else "BOCA · " if args.mouth_only else "PALABRAS · " if args.words else "CUERPO · " if args.body else "EXPRESIÓN · " if args.expression else "")
             status+=("DEMO: señal simulada" if demo else mic.status)
-            if isinstance(motion,BodyMotion):status+=" · "+motion.style_name+" (B)"
+            if isinstance(motion,BodyMotion):status+=" · "+motion.style_name+" (B)"+(" · Ritmo rápido" if motion.rhythm>.45 else "")
             renderer.draw(screen,pose,features,background=bg,show_hud=hud,
                           status=status,gain=analysis.gain,gate=analysis.gate,
                           device_name="" if demo else mic.name,

@@ -1,0 +1,33 @@
+# PTuber · Suki
+
+## Cómo abrirlo
+
+1. Extrae **todo** el ZIP en una carpeta, no ejecutes desde el ZIP.
+2. Abre **PTuber.bat**. Elige el micrófono predeterminado de Windows.
+3. Pulsa C y guarda silencio 2 segundos; luego V y habla normalmente 3 segundos. PTuber ajustará sus umbrales y ganancia.
+4. Si quieres verlo sin micrófono, abre **Demo.bat**.
+
+No necesitas instalar Python si usas la edición portable Windows x64. El reconocimiento español incluido funciona sin internet; no se guardan grabaciones ni transcripciones. Los visemas son aproximados y algunas palabras pueden disparar una reacción equivocada.
+
+## OBS Studio
+
+Abre **PTuber-OBS.bat** (fondo verde uniforme y sin panel). En OBS:
+- Agrega una fuente **Captura de ventana** y elige PTuber | Suki.
+- Si la ventana aparece en negro, cambia el método de captura de la fuente.
+- Clic derecho sobre la fuente → Filtros → Filtro de efecto → Fondo croma. Selecciona verde; ajusta la similitud/derrame solo si queda borde verde.
+- Ajusta tamaño y posición en la escena. Usa tu fuente habitual de micrófono; PTuber no reproduce audio ni necesita transmitirlo.
+
+Si el PC se ralentiza al combinar OBS y el juego, pulsa J para desactivar solamente la flexión de puntas de cabello, o P para pausar reconocimiento de palabras. También existe **PTuber-Ligero.bat**.
+
+## Controles
+- F1: muestra/oculta panel; G: cambia fondo.
+- M: micrófono; D: demo; P: reconocimiento de palabras.
+- C: silencio; V: voz normal y ganancia; +/-: ajuste manual.
+- 1–5: calibran A/E/I/O/U de forma opcional.
+- B: expresividad Suave, Vivo, Expresivo. H: acabado. J: movimiento secundario de cabello.
+- Esc: cerrar.
+
+El dibujo original también está disponible con **PTuber-Original.bat**. Las dos versiones y sus diez capas son independientes.
+
+## Créditos técnicos
+PTuber es un proyecto de Felimpluz. Incluye Python (Python Software Foundation), Pygame, NumPy, sounddevice y Vosk, junto con dependencias y sus avisos de licencia. El modelo de voz español pequeño es vosk-model-small-es-0.42, de AC Technologies LLC, bajo Apache 2.0; fuente oficial https://alphacephei.com/vosk/models. Los componentes de terceros conservan sus respectivas licencias. El programa no interpreta emociones reales, sino características acústicas para animar el dibujo.

@@ -1,6 +1,7 @@
 """Time-based damped procedural rig controller."""
 import math, random
 from dataclasses import dataclass, replace
+from collections import deque
 
 
 def approach(value, target, dt, speed):
@@ -254,6 +255,9 @@ class BodyMotion:
         self.filtered_pitch=0.
         self.pos_x=0.;self.pos_y=0.;self.rot=0.
         self.stabilize=expressive_eyes
+        self.rhythm_env=0.;self.rhythm_floor=0.;self.rhythm_peaks=deque()
+        self.rhythm=0.;self.rhythm_ready=True;self.rhythm_side=1
+        self.rhythm_impulse=Spring();self.rhythm_lean=Spring();self.rhythm_jump=0.
     @property
     def style_name(self):
         return self.STYLES[self.style_index][1]
@@ -293,6 +297,30 @@ class BodyMotion:
         p.body_sx=max(.92,min(1.10,1-.55*chest+.019*breath))
         p.head_sx*=1+.010*activity+.021*a
         p.head_sy*=1-.013*activity-.022*a
+        # Fast talking mode: count prominent acoustic-envelope rises, not
+        # words, raw pitch jitter or maximum gain. At most one beat per 110 ms.
+        # Silence/steady sustained vowels cannot accumulate cadence.
+        if self.stabilize:
+            relative=max(0,min(1,(state.relative_db+19)/27))
+            amp=max(relative,.45*raw_energy) if raw_energy>.012 or state.name in ("normal","strong","sustained") else 0.
+            self.rhythm_env=approach(self.rhythm_env,amp,dt,24 if amp>self.rhythm_env else 17)
+            self.rhythm_floor=approach(self.rhythm_floor,amp,dt,5.2)
+            rise=self.rhythm_env-self.rhythm_floor
+            if rise<.065:self.rhythm_ready=True
+            beat=(self.rhythm_ready and rise>.145 and amp>.22 and
+                  (not self.rhythm_peaks or t-self.rhythm_peaks[-1]>.11)
+                  and not held)
+            if beat:
+                self.rhythm_peaks.append(t);self.rhythm_ready=False
+                self.rhythm_side*=-1;self.rhythm_jump=1.
+            while self.rhythm_peaks and t-self.rhythm_peaks[0]>.93:self.rhythm_peaks.popleft()
+            target=max(0,min(1,(len(self.rhythm_peaks)-1)/2.8)) if not held else 0.
+            self.rhythm=approach(self.rhythm,target,dt,6 if target>self.rhythm else 3.4)
+            self.rhythm_jump*=math.exp(-dt*8)
+            accent_rhythm=self.rhythm_impulse.update(self.rhythm_jump,dt,3.1,.82)
+            lean_rhythm=self.rhythm_lean.update(self.rhythm_side*self.rhythm,dt,1.8,.85)
+        else:
+            accent_rhythm=lean_rhythm=0.
         # Expressive pass: independent torso counterweight, faster syllable
         # accents, release squash and an irregular idle weight shift.
         self.style_strength=approach(self.style_strength,self.STYLES[self.style_index][0],dt,4.5)
@@ -309,11 +337,15 @@ class BodyMotion:
         lower_lean=self.body_twist.update(-5.6*weight_shift+3.7*pitch-4.0*punch*math.sin(t*2.0),dt,1.9,.69)
         p.x+=strength*posture*(.35 if held else 1)
         p.y+=strength*extra_bob*(.55 if held else 1)
-        p.tilt+=strength*(1.8*weight_shift+1.8*pitch)*(.38 if held else 1)
+        # Cadence adds cartoon energy only after multiple real syllable
+        # peaks. The torso remains rigid; neck/scarf and head do the acting.
+        p.y-=self.rhythm*accent_rhythm*(10+4*strength)
+        p.x+=lean_rhythm*(3.9+strength)
+        p.tilt+=strength*(1.8*weight_shift+1.8*pitch)*(.38 if held else 1)+2.6*lean_rhythm
         p.body_tilt=max(-12,min(12,p.body_tilt+strength*lower_lean))
         # The torso is a stable garment: transfer the elastic secondary
         # acting to the scarf, whose top attachment is fixed to the neck.
-        scarf_motion=strength*(.054*breath+.057*self.gesture_energy+.093*punch-.065*settle)+.035*breath+.055*a
+        scarf_motion=strength*(.054*breath+.057*self.gesture_energy+.093*punch-.065*settle)+.035*breath+.055*a+.12*self.rhythm*accent_rhythm
         p.scarf_sy=max(.81,min(1.25,1+scarf_motion))
         p.scarf_sx=max(.82,min(1.20,1-.65*scarf_motion+.045*settle))
         p.body_sy=max(.96,min(1.055,1+.47*chest+.012*strength*breath))
