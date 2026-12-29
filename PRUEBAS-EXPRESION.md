@@ -12,7 +12,7 @@ acústicos y la actuación independiente de ojos/cabeza.
 | 3 | Pulsa V y habla a volumen normal durante 3 s. | Indicador CAL. Al conversar normalmente, debe aparecer VOZ NORMAL; movimientos pequeños, sin sacudidas. V estima un nivel relativo para tu micrófono; no mide nivel físico de decibelios SPL. |
 | 4 | Pulsa W y susurra durante 3 s para calibrar; después susurra otra frase suave 1–2 s. | SUSURRO PROBABLE, incluso si la voz queda bajo el umbral normal; ojos más entrecerrados, boca suave y cabeza baja. Al volver a tu voz normal, se abren suavemente. |
 | 5 | Di una frase a un volumen más fuerte de lo normal, sin gritar ni forzar la voz. | VOZ FUERTE: abre más los ojos, levanta cejas y cabeza. Vuelve a normal al bajar la intensidad. |
-| 6 | Sostén cómodamente una vocal o tararea una nota estable por 1–2 s. | NOTA SOSTENIDA tras unos 0,7–0,9 s de tono estable. La mirada se desplaza a un lado y permanece allí, cabeza y expresión dejan de reajustarse mientras la nota se mantenga. Al terminar vuelve al centro. |
+| 6 | Sostén cómodamente una vocal o tararea una nota estable por 1–2 s. | NOTA SOSTENIDA tras unos 0,4–0,5 s de tono estable. La mirada se desplaza a un lado y permanece allí, cabeza y expresión dejan de reajustarse mientras la nota se mantenga. Al terminar vuelve al centro. |
 | 7 | Calla, espera un segundo y vuelve a hablar. | Vuelve a SILENCIO y después a VOZ NORMAL sin quedarse bloqueado. |
 
 Si algún estado no coincide, reporta el número, el rótulo que apareció,

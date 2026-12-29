@@ -42,7 +42,7 @@ class ProsodyTests(unittest.TestCase):
         f=Voice(.07,.3,196,.95,.2,True,.8)
         for _ in range(12): state=p.update(f,1/30,.012)
         self.assertNotEqual(state.name,"sustained")
-        for _ in range(20): state=p.update(f,1/30,.012)
+        for _ in range(5): state=p.update(f,1/30,.012)
         self.assertEqual(state.name,"sustained")
         for _ in range(12): state=p.update(Voice(),1/30,.012)
         self.assertEqual(state.name,"silence")

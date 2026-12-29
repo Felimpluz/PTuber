@@ -85,15 +85,15 @@ class Prosody:
         else:
             self.history.clear()
             self.voiced_since=None
-        while self.history and self.t-self.history[0][0]>.85:
+        while self.history and self.t-self.history[0][0]>.56:
             self.history.popleft()
         sustained=False
-        if self.voiced_since is not None and len(self.history)>=10:
+        if self.voiced_since is not None and len(self.history)>=7:
             duration=self.history[-1][0]-self.history[0][0]
             pitches=[p for _,p,_ in self.history]
             volumes=[v for _,_,v in self.history]
             # Approx. 1 semitone total variation; level cannot swing wildly.
-            sustained=(duration>=.65 and max(pitches)-min(pitches)<.09 and
+            sustained=(duration>=.38 and max(pitches)-min(pitches)<.09 and
                        max(volumes)-min(volumes)<5.5)
         is_strong=rel>=(5.0 if self.current=="strong" else 8.0)
         # A whisper is probable only when actively audible, unpitched for a
@@ -119,7 +119,7 @@ class Prosody:
             self.candidate=target
             self.candidate_age=dt
         else:self.candidate_age+=dt
-        threshold={"silence":.14,"normal":.14,"whisper":.28,"strong":.15,"sustained":.08}[target]
+        threshold={"silence":.14,"normal":.14,"whisper":.28,"strong":.15,"sustained":.07}[target]
         if target!=self.current and self.candidate_age>=threshold:
             self.current=target
             self.age=0
