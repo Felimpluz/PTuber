@@ -25,6 +25,7 @@ def parse_args():
     p.add_argument("--gain", type=float, default=DEFAULT_GAIN)
     p.add_argument("--fps", type=int, choices=(30,60), default=FPS)
     p.add_argument("--background", choices=("purple","green","black","white"), default="purple")
+    p.add_argument("--classic-art",action="store_true",help="conservar materiales planos originales")
     p.add_argument("--hide-hud", action="store_true")
     p.add_argument("--frames", type=int, default=0, help="salir tras n cuadros (pruebas)")
     p.add_argument("--snapshot", help="guardar última imagen antes de salir")
@@ -70,7 +71,7 @@ def main():
     screen = pygame.display.set_mode((WIDTH,HEIGHT), pygame.RESIZABLE)
     pygame.display.set_caption("PTuber | Suki")
     clock = pygame.time.Clock()
-    renderer = Renderer(Avatar(SUKI))
+    renderer = Renderer(Avatar(SUKI),polished=args.full and not args.classic_art)
     analysis = Analyzer(args.gate,args.gain)
     motion = BodyMotion() if args.body or args.full else ExpressionMotion() if expression_enabled else Motion()
     prosody=Prosody() if expression_enabled else None
@@ -117,6 +118,8 @@ def main():
                     k=event.key
                     if k==pygame.K_ESCAPE: running=False
                     elif k==pygame.K_F1: hud=not hud
+                    elif k==pygame.K_h:renderer.polished=not renderer.polished
+                    elif k==pygame.K_j:renderer.hair_motion=not renderer.hair_motion
                     elif k==pygame.K_g: bg=(bg+1)%len(renderer.backgrounds)
                     elif k==pygame.K_p and worker:
                         words_enabled=not words_enabled

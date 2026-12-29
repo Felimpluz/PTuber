@@ -12,3 +12,9 @@ Pulsa **P** para pausar solo las palabras y comparar la animación acústica; **
 
 La variante original de palabras queda intacta. Si quieres reconocimiento más seguro (y más lento), ejecuta `Iniciar.bat --full --precise-words`.
 `Demo-Completo.bat` recorre todas las frases con eventos simulados y sonidos sintéticos, sin encender el micro.
+
+## Pulido visual
+En modo completo el cabello tiene deformación continua: la raíz queda fija y las puntas se balancean, se abren y se levantan detrás de los acentos. El dibujo original se conserva intacto; los materiales, las sombras y el borde suave son efectos del renderizador en memoria.
+- **H** alterna acabado original/pulido.
+- **J** alterna la flexión secundaria de pelo, sin detener la animación corporal.
+- **`--classic-art`** inicia el modo de color original.

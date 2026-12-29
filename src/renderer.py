@@ -1,6 +1,8 @@
 """Procedural rendering; source sprites are never swapped between poses."""
 import math
 import pygame
+from src.hair import HairMesh,PAD
+from src.art import lit_variant
 
 
 def cubic(p0, p1, p2, p3, n=12):
@@ -37,12 +39,23 @@ def rounded_w_mouth(width, height):
 
 
 class Renderer:
-    def __init__(self, avatar):
+    def __init__(self, avatar, polished=False):
         self.avatar = avatar
         self.rig = avatar.rig
+        self.polished=polished
+        self.lit_parts={}
+        self.hair_meshes={}
+        self.hair_frames={}
+        self.hair_motion=True
         self._font = pygame.font.Font(None, 22)
         self._small = pygame.font.Font(None, 19)
         self.backgrounds = [(34, 30, 50), (0, 255, 0), (0, 0, 0), (245, 245, 248)]
+
+    def material(self,name):
+        original=self.avatar.parts[name].image
+        if not self.polished:return original
+        if name not in self.lit_parts:self.lit_parts[name]=lit_variant(name,original)
+        return self.lit_parts[name]
 
     def draw(self, screen, pose, features, *, background=0, show_hud=True, status="", gain=1, gate=0,
              muted=False, device_name="", calibrating=False, voice_calibrating=False, whisper_calibrating=False, expression=None, word_status="", word_event=""):
@@ -74,26 +87,40 @@ class Renderer:
                 screen.blit(img,(round(pos[0]),round(pos[1])))
             else:
                 center=rotate_point(pos[0]+img.get_width()/2,pos[1]+img.get_height()/2)
-                img=pygame.transform.rotate(img,-pose.tilt)
+                img=pygame.transform.rotozoom(img,-pose.tilt,1) if self.polished else pygame.transform.rotate(img,-pose.tilt)
                 screen.blit(img,img.get_rect(center=(round(center[0]),round(center[1]))))
 
         def sprite(name, *, offset=(0,0), sx=None, sy=None, crop_y=1, pivot=None):
             part = self.avatar.parts[name]
             ix, iy = part.origin
-            iw, ih = part.image.get_size()
+            texture=self.material(name)
+            if name in ("front_layer","back_layer") and self.hair_motion and (
+                abs(pose.hair_sway)+abs(pose.hair_spread)+abs(pose.hair_lift)>.1):
+                key=(name,self.polished)
+                if key not in self.hair_meshes:
+                    self.hair_meshes[key]=HairMesh(texture,iy,name=="front_layer")
+                amounts=tuple(round(v*2)/2 for v in (pose.hair_sway,pose.hair_spread,pose.hair_lift))
+                cached=self.hair_frames.get(key)
+                if cached is None or cached[0]!=amounts:
+                    cached=(amounts,self.hair_meshes[key].render(*amounts))
+                    self.hair_frames[key]=cached
+                texture=cached[1]
+                ix-=PAD;iy-=PAD
+            iw, ih = texture.get_size()
             sx = pose.head_sx if sx is None else sx
             sy = pose.head_sy if sy is None else sy
             if pivot is not None:
                 iy = pivot + (iy-pivot)*crop_y
             size = (max(1, round(iw*sx*scale)), max(1, round(ih*sy*crop_y*scale)))
             pos = world_raw(ix, iy, *offset, sx, sy)
-            img = pygame.transform.smoothscale(part.image, size)
+            img = pygame.transform.smoothscale(texture, size)
             blit_rotated(img,pos)
 
         def anchored(name, center_top, sx, sy, angle=0):
             part = self.avatar.parts[name]
-            iw, ih = part.image.get_size()
-            img = pygame.transform.smoothscale(part.image, (max(1, round(iw*sx*scale)),
+            texture=self.material(name)
+            iw, ih = texture.get_size()
+            img = pygame.transform.smoothscale(texture, (max(1, round(iw*sx*scale)),
                                                            max(1, round(ih*sy*scale))))
             x, y = center_top
             if abs(angle)<1e-7:
@@ -103,7 +130,7 @@ class Renderer:
                 half=img.get_height()/2
                 rad=math.radians(angle)
                 center=(x-half*math.sin(rad),y+half*math.cos(rad))
-                rot=pygame.transform.rotate(img,-angle)
+                rot=pygame.transform.rotozoom(img,-angle,1) if self.polished else pygame.transform.rotate(img,-angle)
                 screen.blit(rot,rot.get_rect(center=(round(center[0]),round(center[1]))))
 
         body_x, body_y = self.rig["body_anchor"]

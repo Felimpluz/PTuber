@@ -30,6 +30,9 @@ class Pose:
     body_tilt: float = 0
     scarf_tilt: float = 0
     hair_bob: float = 0
+    hair_sway: float = 0
+    hair_spread: float = 0
+    hair_lift: float = 0
     mouth_width_scale: float = 1
     mouth_height_scale: float = 1
 
@@ -168,6 +171,9 @@ class BodyMotion:
         self.head_lift=Spring()
         self.torso=Spring()
         self.hair=Spring()
+        self.hair_tips=Spring()
+        self.hair_fan=Spring()
+        self.hair_end=Spring()
         self.scarf=Spring()
         self.turn=Spring()
     def update(self, features, state, dt):
@@ -203,5 +209,13 @@ class BodyMotion:
         delayed=self.hair.update(p.x,dt,1.15,.72)
         p.hair_lag=p.x+max(-4.0,min(4.0,delayed-p.x))
         p.hair_bob=max(-2.5,min(2.5,-self.head_lift.velocity*.045))
+        # Long locks bend farther than their roots. Slow idle drift and
+        # delayed speech impulses create independent tip motion.
+        tip_drive=9.5*math.sin(t*1.25-.6)-.30*self.head_side.velocity-1.1*lean
+        fan_drive=3.0*math.sin(t*1.95-.45)+7*activity+9*a
+        end_drive=2.0*math.sin(t*1.95-.6)-.18*self.head_lift.velocity+6*a
+        p.hair_sway=max(-20,min(20,self.hair_tips.update(tip_drive,dt,1.35,.62)))
+        p.hair_spread=max(-6,min(13,self.hair_fan.update(fan_drive,dt,1.9,.72)))
+        p.hair_lift=max(-8,min(10,self.hair_end.update(end_drive,dt,1.6,.67)))
         p.scarf_tilt=max(-7,min(7,self.scarf.update(-.8*p.body_tilt-.12*self.head_side.velocity,dt,1.75,.66)))
         return p

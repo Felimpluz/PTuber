@@ -95,6 +95,7 @@ def overlay(base,g,t):
         p.eye_open=min(p.eye_open,max(.25,1-.4*e));p.smile=max(p.smile,.7*e)
     # Secondary layers should never detach when a word offsets the head.
     p.hair_lag=p.x+max(-4,min(4,p.hair_lag-p.x))
+    p.hair_sway=max(-20,min(20,p.hair_sway-(p.tilt-base.tilt)*.85))
     p.tilt=max(-13,min(13,p.tilt))
     p.body_sy=max(.91,min(1.15,p.body_sy))
     return p
