@@ -10,6 +10,7 @@ from src.config import WIDTH, HEIGHT, FPS, SUKI, DEFAULT_GAIN, DEFAULT_GATE
 def parse_args():
     p = argparse.ArgumentParser(description="PTuber — avatar procedural 2D")
     p.add_argument("--demo", action="store_true", help="simulación de voz sin micrófono")
+    p.add_argument("--mouth-only", action="store_true", help="prueba aislada: inmoviliza el cuerpo y la cabeza")
     p.add_argument("--device", type=int, help="índice de micrófono (ver --list-devices)")
     p.add_argument("--list-devices", action="store_true")
     p.add_argument("--gate", type=float, default=DEFAULT_GATE)
@@ -32,7 +33,7 @@ def main():
     import pygame
     from src.audio import Analyzer, Microphone, Voice, demo_samples, input_devices
     from src.avatar import Avatar
-    from src.physics import Motion
+    from src.physics import Motion, mouth_only_pose
     from src.renderer import Renderer
     if args.list_devices:
         try:
@@ -107,8 +108,10 @@ def main():
                     analysis.calibrate(readings)
                     calibration=None
             pose=motion.update(features,dt)
+            if args.mouth_only:
+                pose=mouth_only_pose(pose)
             renderer.draw(screen,pose,features,background=bg,show_hud=hud,
-                          status="DEMO: señal simulada" if demo else mic.status,
+                          status=("BOCA · " if args.mouth_only else "")+("DEMO: señal simulada" if demo else mic.status),
                           gain=analysis.gain,gate=analysis.gate,
                           device_name="" if demo else mic.name,
                           calibrating=calibration is not None)

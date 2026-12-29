@@ -63,3 +63,8 @@ class Motion:
         else:
             p.eye_open = 1
         return p
+
+
+def mouth_only_pose(pose):
+    """Isolated lip test: preserve mouth parameters, freeze every other part."""
+    return Pose(mouth_open=pose.mouth_open, mouth_wide=pose.mouth_wide)

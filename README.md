@@ -29,7 +29,10 @@ Python 3.12; el paquete offline incluido es para 3.13 x64).
 Extrae la carpeta completa y abre `Iniciar.bat`. Se crea un entorno virtual en
 la carpeta, sin tocar la instalación global. El paquete offline incluye ruedas
 verificadas para Python 3.13; otras versiones usan pip.
-Para probar sin permisos de micrófono, ejecuta `Demo.bat`.
+**Prueba actual: boca al sonido.** Ejecuta `Demo-Boca.bat` para una señal simulada y
+`Prueba-Boca.bat` para tu micrófono. Este modo inmoviliza cabeza, cuerpo, ojos y
+pañuelo; solo deforma la boca. El resto del movimiento es experimental.
+Para una demo general sin micrófono, ejecuta `Demo.bat`.
 
 Si prefieres terminal:
 

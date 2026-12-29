@@ -1,23 +1,20 @@
-# PTuber V1 — pruebas para Felim
+# PTuber — prueba 1: anclajes y boca
 
-Primero extrae el ZIP completo. No hagas cambios en los dibujos originales.
-Prueba en orden; si falla un punto, indica el número, qué pasó, y un pantallazo
-si hace falta. No pruebes otras funciones que no estén en esta lista.
+Extrae el ZIP completo. **Todavía no pruebes ni califiques el movimiento
+corporal, la respiración, las cejas ni el parpadeo en respuesta a la voz**.
+La etapa actual solo valida la conexión visual del rig y el control de la boca.
 
-| # | Qué hacer | Resultado que debe funcionar |
+| # | Qué hacer | Resultado esperado |
 |---|---|---|
-| 1 | Abrir Demo.bat | Aparece Suki completa y unida, sin separación entre cara y cuerpo ni piezas desalineadas. LED/estado indica DEMO. No usa micrófono. |
-| 2 | Dejar demo 12 segundos | Se ve respiración, parpadeo, cambios de boca y movimiento corporal; la boca permanece cerrada en tramos de silencio. La piel/pelo no se separan del rostro. |
-| 3 | Cerrar demo y abrir Iniciar.bat | Indica micrófono activo y muestra nombre del dispositivo. La app no debe reproducir tu voz por los altavoces. Si no indica activo, no sigas al punto 4: ejecuta `Iniciar.bat --list-devices` desde CMD o copia el error. |
-| 4 | Pulsar C y guardar silencio 2 s | Calibración termina; medidor al mínimo y boca cerrada en silencio normal (respiración/parpadeo continúan). |
-| 5 | Hablar suave, normal y fuerte | Medidor crece y decrece; boca y cuerpo responden progresivamente, no saltan entre dos imágenes. Ajustar + / - si voz suave no se detecta o satura. |
-| 6 | Sostener «aaa», luego hacer un tono más agudo y más grave | Medidor y estimación de Hz cambian, cejas/cabeza muestran una reacción sutil. No se exige coincidencia exacta con una vocal o nota musical. |
-| 7 | Hacer una pausa y pulsar M | Micrófono apagado, medidor vuelve a cero; animación de reposo sigue. Pulsa M otra vez y vuelve a responder. |
-| 8 | G hasta verde y F1 | Fondo verde limpio, sin indicadores. En OBS, captura de ventana y filtro de clave cromática eliminan el fondo. Se conserva el tamaño del avatar durante la reacción. |
-| 9 | Redimensionar y usar 5 minutos | Debe seguir respondiendo sin que se descuadre el rig ni crezca el retraso. Si consume demasiado, reporta CPU/RAM y FPS aproximados. |
-| 10 | Esc | Ventana cierra sin dejar un proceso que ocupe el micrófono. |
+| 1 | Abre Demo-Boca.bat | Suki aparece unida: cara y torso se tocan, el pañuelo rosa está en el cuello, y ninguna pieza flota. El estado indica BOCA · DEMO. |
+| 2 | Observa la demo durante 10 segundos | Solo la boca cambia: cerrada cuando la señal simulada está en silencio y con apertura variable durante el habla. Todo lo demás permanece inmóvil. |
+| 3 | Cierra demo y abre Prueba-Boca.bat | Estado BOCA · Micrófono activo con el nombre de tu dispositivo. No debe reproducirse tu voz por los altavoces. Si no detecta entrada, abre Dispositivos.bat y reporta el error. |
+| 4 | Pulsa C y guarda silencio 2 s | Medidor al mínimo y boca cerrada cuando no hablas. |
+| 5 | Habla suave, normal y fuerte; deja una pausa | El medidor y la apertura de boca siguen la intensidad; vuelve a cerrarse al callar. Ajusta + / - si es necesario. |
+| 6 | Pulsa M y habla; pulsa M otra vez | Sin micrófono, boca cerrada y medidor en cero; al volver a conectar, reacciona. |
+| 7 | Pulsa Esc | Cierra sin dejar el micrófono ocupado. |
 
-**No implementado y no debes testear aún:** identificación lingüística
-exacta de fonemas, colocación vocal validada, tracking de cámara, editor
-visual de rig ni exportación universal de avatares. El hardware de tu
-micrófono tampoco está probado desde la nube; esa es la razón de 3–7.
+Reporta el número que falle, qué pasó y una captura si hace falta. La
+detección exacta de fonemas/visemas, colocación vocal y animación corporal
+expresiva se probará en una etapa posterior. El modo general (Iniciar.bat)
+está disponible pero **no forma parte de esta validación**.

@@ -40,20 +40,27 @@ class Renderer:
             img = pygame.transform.smoothscale(part.image, size)
             screen.blit(img, (round(pos[0]), round(pos[1])))
 
-        def anchored(name, cx, top, sx, sy, dy=0):
+        def anchored(name, center_top, sx, sy):
             part = self.avatar.parts[name]
             iw, ih = part.image.get_size()
             img = pygame.transform.smoothscale(part.image, (max(1, round(iw*sx*scale)),
                                                            max(1, round(ih*sy*scale))))
-            x = registration[0]+(cx+head_dx*0.35)*scale - img.get_width()/2
-            y = registration[1]+(top+head_dy*0.40+dy)*scale
-            screen.blit(img, (round(x), round(y)))
+            x, y = center_top
+            screen.blit(img, (round(x-img.get_width()/2), round(y)))
 
         body_x, body_y = self.rig["body_anchor"]
         body_scale = self.rig["body_scale"]
-        # Behind hair, body overlaps the head instead of floating below it.
+        # The head and body share the actual neck pivot. The scarf is a child
+        # of the torso, positioned in its local coordinates, not by screen.
+        neck = world(body_x, body_y, sx=pose.head_sx, sy=pose.head_sy)
+        body_sx, body_sy = body_scale*pose.body_sx, body_scale*pose.body_sy
         sprite("back_layer", offset=(pose.hair_lag-pose.x, 1.5*pose.voice), sx=pose.head_sx, sy=pose.head_sy)
-        anchored("body", body_x, body_y, body_scale*pose.body_sx, body_scale*pose.body_sy)
+        anchored("body", neck, body_sx, body_sy)
+        ax, ay = self.rig["accessory_anchor"]
+        scarf_scale = self.rig.get("accessory_scale",1.18)
+        scarf_anchor = (neck[0]+(ax-body_x)*scale*pose.body_sx,
+                        neck[1]+(ay-body_y)*scale*pose.body_sy)
+        anchored("body_accessory", scarf_anchor, scarf_scale*pose.body_sx, scarf_scale*pose.body_sy)
         sprite("face")
         for eye, lash in (("eye_left", "eyebrow_left"), ("eye_right", "eyebrow_right")):
             pivot_x, pivot_y = self.rig["eye_pivots"][eye]
@@ -94,9 +101,17 @@ class Renderer:
                         pygame.draw.ellipse(screen,(245,83,177),tongue)
             # Front hair occludes the face as in the supplied artwork.
         sprite("front_layer", offset=((pose.hair_lag-pose.x)*0.45, -0.8*pose.voice))
-        ax, ay = self.rig["accessory_anchor"]
-        # Body accessory reacts to the same deformation and remains attached.
-        anchored("body_accessory", ax, ay, 1.25*pose.body_sx, 1.25*pose.body_sy)
+        # Actual eyebrows are the black arcs on the fringe in Felim's
+        # reference. The source "eyebrow" PNGs are upper lashes/highlights;
+        # keep those over the irises, and render these separate curves here.
+        for curve in self.rig.get("brow_curves", {}).values():
+            points = [world(x, y, dy=pose.brows*0.5, sx=pose.head_sx, sy=pose.head_sy)
+                      for x,y in curve]
+            points = [(round(x),round(y)) for x,y in points]
+            width = max(2, round(6*scale))
+            pygame.draw.lines(screen,(23,15,13),False,points,width)
+            for pt in (points[0],points[-1]):
+                pygame.draw.circle(screen,(23,15,13),pt,max(1,width//2))
         if show_hud:
             self.hud(screen, features, status, gain, gate, device_name, calibrating)
 

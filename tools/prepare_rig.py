@@ -34,10 +34,13 @@ def prepare():
     rig = {
         "version": 1, "name": "Suki", "parts": parts,
         "head_pivot": [279, 312],
-        "body_anchor": [279, 333],
+        "body_anchor": [279, 305],
         "body_scale": 1.55,
-        "accessory_anchor": [279, 392],
+        "accessory_anchor": [279, 315],
+        "accessory_scale": 1.18,
         "mouth_center": [264.5, 285],
+        "brow_curves": {"left": [[178,157],[193,155],[210,154],[226,154]],
+                        "right": [[316,159],[332,160],[350,162],[364,165]]},
         "eye_pivots": {"eye_left": [208.5, 246], "eye_right": [324.5, 253.5]},
         "notes": "Original PNGs untouched; cropped drawable pieces use source-canvas registration."
     }

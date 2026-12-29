@@ -168,8 +168,32 @@ class RigRenderTests(unittest.TestCase):
     def test_body_drawn_in_front_of_back_hair(self):
         self.renderer.draw(self.screen,Motion().pose,Voice(),show_hud=False)
         # The intended shirt shoulder covers the lower central back hair.
-        r,g,b,_=self.screen.get_at((480,370))
+        r,g,b,_=self.screen.get_at((450,370))
         self.assertGreater(b,r)
+    def test_neck_has_no_yellow_or_transparent_gap(self):
+        self.renderer.draw(self.screen,Motion().pose,Voice(),show_hud=False)
+        for y in range(320,350):
+            r,g,b,_=self.screen.get_at((480,y))
+            self.assertFalse(r>180 and g>160 and b<155,(y,r,g,b))
+        # The scarf sits high at the neck and the lower body is still visible.
+        r,g,b,_=self.screen.get_at((480,370))
+        self.assertGreater(r,220)
+        self.assertGreater(b,150)
+        r,g,b,_=self.screen.get_at((480,430))
+        self.assertGreater(b,r)
+    def test_isolated_mouth_leaves_other_layers_identical(self):
+        from src.physics import Pose, mouth_only_pose
+        p=mouth_only_pose(Pose(x=4,y=-8,head_sx=1.1,body_sy=1.3,mouth_open=0,eye_open=.1))
+        self.renderer.draw(self.screen,p,Voice(),show_hud=False)
+        a=pygame.surfarray.array3d(self.screen).copy()
+        p=mouth_only_pose(Pose(x=-4,y=9,head_sx=.9,body_sy=.8,mouth_open=1,eye_open=.08))
+        self.renderer.draw(self.screen,p,Voice(),show_hud=False)
+        b=pygame.surfarray.array3d(self.screen).copy()
+        diff=np.any(a!=b,axis=2)
+        self.assertTrue(diff.any())
+        xs,ys=np.where(diff)
+        # All changed pixels remain within the localized mouth region.
+        self.assertTrue(xs.min()>440 and xs.max()<495 and ys.min()>285 and ys.max()<335)
     def test_green_chroma(self):
         self.renderer.draw(self.screen,Motion().pose,Voice(),background=1,show_hud=False)
         self.assertEqual(self.screen.get_at((0,0))[:3],(0,255,0))
