@@ -19,3 +19,6 @@ El modo completo ahora usa una segunda versión vectorial de Suki, redibujada so
 Se amortiguó la posición, giro y envolvente de voz por separado: el movimiento ya no responde a cada pequeña variación acústica. La boca conserva la respuesta rápida. Si el equipo pierde cuadros, la malla de las puntas se actualiza con menor frecuencia automáticamente; el cuerpo y los ojos mantienen su actualización. También se puede fijar con `--low-cpu`.
 
 **Ganancia del micrófono:** pulsa C mientras guardas silencio y luego V mientras hablas normalmente durante tres segundos. V ajusta el valor de ganancia para que la voz habitual no sature la animación; +/- todavía permite corregir a mano. Esto no cambia el volumen real del micrófono ni el audio enviado a OBS.
+
+## Salida OBS que funciona al minimizar
+Abre **PTuber-OBS-Navegador.bat** y añade una fuente **Navegador** en OBS con URL `http://127.0.0.1:8765/`, anchura 640, altura 360. Fondo transparente real, no hace falta filtro croma. Puedes minimizar la ventana de PTuber; no la cierres. El programa continúa procesando y emite solamente imágenes del avatar por la interfaz local. No transmite voz, no abre un servicio en internet y no funciona desde otro equipo sin ejecutar PTuber allí. El modo verde anterior sigue disponible. Para equipos lentos puede reducirse la salida con `--browser-fps 15`.

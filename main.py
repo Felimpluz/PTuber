@@ -25,6 +25,10 @@ def parse_args():
     p.add_argument("--gain", type=float, default=DEFAULT_GAIN)
     p.add_argument("--fps", type=int, choices=(30,60), default=FPS)
     p.add_argument("--background", choices=("purple","green","black","white"), default="purple")
+    p.add_argument("--browser-output",action="store_true",help="fuente OBS transparente local que no depende de la ventana")
+    p.add_argument("--browser-port",type=int,default=8765)
+    p.add_argument("--browser-fps",type=int,choices=(12,15,20,24,30),default=20)
+    p.add_argument("--qa-minimize-after",type=float,default=0,help=argparse.SUPPRESS)
     p.add_argument("--body-style",choices=("suave","vivo","expresivo","caricatura"),default=None)
     p.add_argument("--low-cpu",action="store_true",help="actualizar malla de cabello con menor frecuencia")
     p.add_argument("--original-art",action="store_true",help="usar las piezas originales en modo completo")
@@ -76,6 +80,19 @@ def main():
     clock = pygame.time.Clock()
     clean_art=args.full and not args.original_art
     renderer = Renderer(Avatar(SUKI_CLEAN if clean_art else SUKI),polished=args.full and not clean_art and not args.classic_art)
+    browser_output=None
+    output_surface=None
+    minimized=False
+    if args.browser_output:
+        from src.obs_output import LocalBrowserOutput
+        try:
+            browser_output=LocalBrowserOutput(args.browser_port,args.browser_fps)
+            browser_output.start()
+            output_surface=pygame.Surface((640,360),pygame.SRCALPHA)
+            print(f"Fuente de navegador OBS: {browser_output.url} | 640 x 360 | {args.browser_fps} FPS | transparente")
+        except (OSError,OverflowError) as error:
+            print(f"No se pudo abrir la salida local de OBS: {error}. Prueba otro --browser-port.")
+            pygame.quit();return 2
     analysis = Analyzer(args.gate,args.gain)
     style=("suave","vivo","expresivo","caricatura").index(args.body_style) if args.body_style else (1 if args.full else 0)
     motion = BodyMotion(style=style,expressive_eyes=args.full,seed=17 if args.demo else None) if args.body or args.full else ExpressionMotion() if expression_enabled else Motion()
@@ -113,16 +130,26 @@ def main():
     average_dt=1/args.fps
     running=True
     features=Voice()
+    qa_minimized=False
     try:
         while running:
             dt=1/args.fps if args.headless and args.frames else clock.tick(args.fps)/1000
             elapsed+=dt
+            if (args.qa_minimize_after>0 and args.demo and browser_output and
+                elapsed>=args.qa_minimize_after and not qa_minimized):
+                qa_minimized=True
+                print("QA: iconify",pygame.display.iconify(),flush=True)
             average_dt=average_dt*.94+dt*.06
             if args.low_cpu or (frame>30 and average_dt>.043):renderer.hair_stride=2
             elif average_dt<.038:renderer.hair_stride=1
             for event in pygame.event.get():
                 if event.type==pygame.QUIT:
                     running=False
+                elif event.type==getattr(pygame,"WINDOWMINIMIZED",-100):
+                    minimized=True
+                    if args.qa_minimize_after:print("QA: WINDOWMINIMIZED recibido",flush=True)
+                elif event.type in (getattr(pygame,"WINDOWRESTORED",-101),getattr(pygame,"WINDOWMAXIMIZED",-102),getattr(pygame,"WINDOWSHOWN",-103)):
+                    minimized=False
                 elif event.type==pygame.KEYDOWN:
                     k=event.key
                     if k==pygame.K_ESCAPE: running=False
@@ -255,14 +282,28 @@ def main():
             status=("COMPLETO · " if args.full else "FONEMAS · " if visemes else "BOCA · " if args.mouth_only else "PALABRAS · " if args.words else "CUERPO · " if args.body else "EXPRESIÓN · " if args.expression else "")
             status+=("DEMO: señal simulada" if demo else mic.status)
             if isinstance(motion,BodyMotion):status+=" · "+motion.style_name+" (B)"+(" · Ritmo rápido" if motion.rhythm>.45 else "")
-            renderer.draw(screen,pose,features,background=bg,show_hud=hud,
-                          status=status,gain=analysis.gain,gate=analysis.gate,
-                          device_name="" if demo else mic.name,
-                          calibrating=calibration is not None,
-                          voice_calibrating=voice_cal is not None,
-                          whisper_calibrating=whisper_cal is not None,
-                          expression=state,word_status=word_status,word_event=word_event)
-            pygame.display.flip()
+            if browser_output:
+                # Render to independent RGBA surface even if SDL/Windows has
+                # stopped showing the preview. No audio leaves this process.
+                renderer.draw(output_surface,pose,features,show_hud=False,transparent=True)
+                browser_output.submit(output_surface)
+                if not minimized:
+                    screen.fill(renderer.backgrounds[bg])
+                    screen.blit(pygame.transform.smoothscale(output_surface,screen.get_size()),(0,0))
+                    if hud:
+                        renderer.hud(screen,features,status+" | OBS: "+browser_output.url,analysis.gain,analysis.gate,
+                                     "" if demo else mic.name,calibration is not None,
+                                     voice_cal is not None,whisper_cal is not None,state,word_status,word_event)
+                    pygame.display.flip()
+            else:
+                renderer.draw(screen,pose,features,background=bg,show_hud=hud,
+                              status=status,gain=analysis.gain,gate=analysis.gate,
+                              device_name="" if demo else mic.name,
+                              calibrating=calibration is not None,
+                              voice_calibrating=voice_cal is not None,
+                              whisper_calibrating=whisper_cal is not None,
+                              expression=state,word_status=word_status,word_event=word_event)
+                pygame.display.flip()
             frame+=1
             if args.frames and frame>=args.frames:
                 break
@@ -271,6 +312,7 @@ def main():
     finally:
         mic.stop()
         if worker:worker.stop()
+        if browser_output:browser_output.stop()
         pygame.quit()
     print(f"PTuber cerrado correctamente; {frame} cuadros.")
     return 0

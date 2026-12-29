@@ -63,9 +63,9 @@ class Renderer:
         return self.lit_parts[name]
 
     def draw(self, screen, pose, features, *, background=0, show_hud=True, status="", gain=1, gate=0,
-             muted=False, device_name="", calibrating=False, voice_calibrating=False, whisper_calibrating=False, expression=None, word_status="", word_event=""):
+             muted=False, device_name="", calibrating=False, voice_calibrating=False, whisper_calibrating=False, expression=None, word_status="", word_event="",transparent=False):
         self.frame_index+=1
-        screen.fill(self.backgrounds[background % len(self.backgrounds)])
+        screen.fill((0,0,0,0) if transparent else self.backgrounds[background % len(self.backgrounds)])
         w, h = screen.get_size()
         # The rig scene fits in the window; measurements remain on the common
         # original registration canvas instead of arranging PNGs by dimensions.

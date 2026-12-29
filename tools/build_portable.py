@@ -73,7 +73,7 @@ def build(out):
     with zipfile.ZipFile(out,'x',zipfile.ZIP_DEFLATED,compresslevel=5) as z:
         for name,file in entries.items():z.write(file,name)
         for name,flags in {'PTuber.bat':'--full','PTuber-OBS.bat':'--full --background green --hide-hud',
-                           'Demo.bat':'--full --demo','PTuber-Ligero.bat':'--full --background green --hide-hud --low-cpu',
+                           'PTuber-OBS-Navegador.bat':'--full --browser-output --background green', 'Demo.bat':'--full --demo','PTuber-Ligero.bat':'--full --background green --hide-hud --low-cpu',
                            'PTuber-Original.bat':'--full --original-art'}.items():
             z.writestr('PTuber/'+name,launcher(flags))
         z.writestr('PTuber/COMPONENTES.txt','Python '+sys.version+"\nPaquetes: "+", ".join(sorted(found))+"\n")

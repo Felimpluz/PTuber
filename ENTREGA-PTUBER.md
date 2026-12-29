@@ -33,3 +33,6 @@ El dibujo original también está disponible con **PTuber-Original.bat**. Las do
 PTuber es un proyecto de Felimpluz. Incluye Python (Python Software Foundation), Pygame, NumPy, sounddevice y Vosk, junto con dependencias y sus avisos de licencia. El modelo de voz español pequeño es vosk-model-small-es-0.42, de AC Technologies LLC, bajo Apache 2.0; fuente oficial https://alphacephei.com/vosk/models. Los componentes de terceros conservan sus respectivas licencias. El programa no interpreta emociones reales, sino características acústicas para animar el dibujo.
 
 Ideas para una futura versión (no implementadas): eventos reales de Twitch como bits y suscripciones, animaciones opcionales y conexión únicamente con autorización de la streamer.
+
+### Alternativa a captura de ventana
+Cuando se incluya el lanzador **PTuber-OBS-Navegador.bat**, puedes usar una fuente Navegador de OBS con `http://127.0.0.1:8765/` (640 × 360). La animación tiene transparencia y continúa con la ventana minimizada. No cierres PTuber. La dirección es local a cada PC, no un sitio web público.
