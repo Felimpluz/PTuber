@@ -1,5 +1,5 @@
 """Time-based damped procedural rig controller."""
-import math
+import math, random
 from dataclasses import dataclass, replace
 
 
@@ -35,6 +35,11 @@ class Pose:
     hair_lift: float = 0
     mouth_width_scale: float = 1
     mouth_height_scale: float = 1
+    scarf_sx: float = 1
+    scarf_sy: float = 1
+    eye_left_open: float = 1
+    eye_right_open: float = 1
+    gaze_y: float = 0
 
 
 class Motion:
@@ -86,7 +91,8 @@ def mouth_only_pose(pose):
 
 class ExpressionMotion:
     """Stage 2: acoustic acting of eyes/head only; the mouth uses V1 unchanged."""
-    def __init__(self):
+    def __init__(self,enable_blink=True):
+        self.enable_blink=enable_blink
         self.base=Motion()
         self.pose=Pose()
         self.previous="silence"
@@ -131,7 +137,7 @@ class ExpressionMotion:
             if state.name=="normal":
                 # A tiny pitch-led change, no metronomic sway or body jitter.
                 ty-=min(2.5,max(-1.5,state.pitch_rel*4))
-            if state.name!="strong":
+            if self.enable_blink and state.name!="strong":
                 eyes*=base.eye_open
         p.x=approach(p.x,tx,dt,8)
         p.y=approach(p.y,ty,dt,10)
@@ -160,11 +166,69 @@ class Spring:
         return self.value
 
 
+class EyeActing:
+    """Procedural visual attention, not inference of actual user emotion."""
+    def __init__(self,seed=None):
+        self.rng=random.Random(seed)
+        self.t=0.
+        self.next_glance=1.6;self.glance_end=0.;self.target_x=0.;self.target_y=0.
+        self.x=0.;self.y=0.;self.lid=1.;self.brow_l=0.;self.brow_r=0.
+        self.next_blink=2.1;self.blink_start=-10.;self.blink_duration=.18
+        self.double=False
+    def update(self,p,features,state,dt):
+        self.t+=dt;t=self.t
+        held=state.name=="sustained"
+        active=state.name in ("normal","strong")
+        if t>=self.next_glance:
+            self.target_x=self.rng.choice((-1,1))*self.rng.uniform(4.0,6.2)
+            self.target_y=self.rng.choice((-3.,-1.,1.5,0.))
+            self.glance_end=t+self.rng.uniform(.45,1.15)
+            self.next_glance=t+self.rng.uniform(1.65,3.6)
+        gx=self.target_x if t<self.glance_end else 0.
+        gy=self.target_y if t<self.glance_end else 0.
+        pitch=state.pitch_rel if active else 0.
+        if active:
+            gx=gx*.38+pitch*3.2
+            gy=gy*.25-pitch*3
+        if held:gx=gy=0.
+        self.x=approach(self.x,gx,dt,14)
+        self.y=approach(self.y,gy,dt,11)
+        if not held:
+            p.gaze_x=max(-10.5,min(10.5,p.gaze_x+self.x))
+            p.gaze_y=max(-3.5,min(3.5,self.y))
+        # Rising/falling pitch changes eyelid and brows; stronger speech
+        # opens eyes while soft phrases soften the upper eyelids.
+        if state.name=="normal":
+            lid_target=max(.77,min(1.13,.96+.13*pitch+.12*features.energy))
+        elif state.name=="strong":lid_target=1.06
+        else:lid_target=1.
+        self.lid=approach(self.lid,lid_target,dt,10)
+        p.eye_open=max(.10,min(1.18,p.eye_open*self.lid))
+        asym=(1.9*math.sin(t*.74)+4.2*pitch) if active else .85*math.sin(t*.75)
+        self.brow_l=approach(self.brow_l,-asym-2*max(0,pitch),dt,10)
+        self.brow_r=approach(self.brow_r,asym-2*max(0,pitch),dt,10)
+        p.brow_left+=self.brow_l;p.brow_right+=self.brow_r
+        if t>=self.next_blink:
+            self.blink_start=t;self.blink_duration=self.rng.uniform(.15,.21)
+            if self.double:
+                self.double=False;self.next_blink=t+self.rng.uniform(2.6,4.5)
+            elif self.rng.random()<.19:
+                self.double=True;self.next_blink=t+.32
+            else:self.next_blink=t+self.rng.uniform(2.4,4.6)
+        phase=(t-self.blink_start)/self.blink_duration
+        if 0<=phase<=1:
+            closure=math.sin(math.pi*phase)**.68
+            p.eye_left_open=min(p.eye_left_open,max(.03,1-1.08*closure))
+            p.eye_right_open=min(p.eye_right_open,max(.03,1-1.08*closure))
+        return p
+
+
 class BodyMotion:
     """Stage 4. Preserve the approved expression rig; add lived-in motion."""
     STYLES=((0.0,"Suave"),(.9,"Vivo"),(1.35,"Expresivo"))
-    def __init__(self,style=0):
-        self.expression=ExpressionMotion()
+    def __init__(self,style=0,expressive_eyes=False,seed=None):
+        self.expression=ExpressionMotion(enable_blink=not expressive_eyes)
+        self.eye_acting=EyeActing(seed) if expressive_eyes else None
         self.t=0.0
         self.energy=0.0
         self.accent=Spring()
@@ -238,8 +302,13 @@ class BodyMotion:
         p.y+=strength*extra_bob*(.55 if held else 1)
         p.tilt+=strength*(1.8*weight_shift+1.8*pitch)*(.38 if held else 1)
         p.body_tilt=max(-12,min(12,p.body_tilt+strength*lower_lean))
-        p.body_sy=max(.84,min(1.23,p.body_sy+strength*(.054*breath+.057*self.gesture_energy+.093*punch-.065*settle)))
-        p.body_sx=max(.85,min(1.17,p.body_sx+strength*(-.031*breath-.038*self.gesture_energy-.055*punch+.047*settle)))
+        # The torso is a stable garment: transfer the elastic secondary
+        # acting to the scarf, whose top attachment is fixed to the neck.
+        scarf_motion=strength*(.054*breath+.057*self.gesture_energy+.093*punch-.065*settle)+.035*breath+.055*a
+        p.scarf_sy=max(.81,min(1.25,1+scarf_motion))
+        p.scarf_sx=max(.82,min(1.20,1-.65*scarf_motion+.045*settle))
+        p.body_sy=max(.96,min(1.055,1+.47*chest+.012*strength*breath))
+        p.body_sx=max(.96,min(1.045,1-.28*chest+.012*breath))
         # Hair follows, never translates away from the face registration.
         delayed=self.hair.update(p.x,dt,1.15,.72)
         p.hair_lag=p.x+max(-4.0,min(4.0,delayed-p.x))
@@ -252,5 +321,6 @@ class BodyMotion:
         p.hair_sway=max(-20,min(20,self.hair_tips.update(tip_drive,dt,1.35,.62)))
         p.hair_spread=max(-6,min(13,self.hair_fan.update(fan_drive,dt,1.9,.72)))
         p.hair_lift=max(-8,min(10,self.hair_end.update(end_drive,dt,1.6,.67)))
-        p.scarf_tilt=max(-7-strength*2,min(7+strength*2,self.scarf.update(-.8*p.body_tilt-.12*self.head_side.velocity-.11*strength*self.body_twist.velocity,dt,1.75,.66)))
+        p.scarf_tilt=max(-11,min(11,self.scarf.update(-.92*p.body_tilt-.16*self.head_side.velocity-.16*strength*self.body_twist.velocity,dt,1.75,.66)))
+        if self.eye_acting:p=self.eye_acting.update(p,features,state,dt)
         return p

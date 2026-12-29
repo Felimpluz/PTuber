@@ -50,7 +50,7 @@
       "choices": [
         {
           "gesture": "sweet_smile",
-          "weight": 50
+          "weight": 42
         },
         {
           "gesture": "tilt",
@@ -63,6 +63,10 @@
         {
           "gesture": "sparkle",
           "weight": 5
+        },
+        {
+          "gesture": "wink",
+          "weight": 8
         }
       ]
     },
@@ -71,7 +75,7 @@
       "choices": [
         {
           "gesture": "sweet_smile",
-          "weight": 40
+          "weight": 32
         },
         {
           "gesture": "happy_eyes",
@@ -84,6 +88,10 @@
         {
           "gesture": "none",
           "weight": 10
+        },
+        {
+          "gesture": "wink",
+          "weight": 8
         }
       ]
     },
@@ -218,7 +226,7 @@
       "choices": [
         {
           "gesture": "farewell",
-          "weight": 55
+          "weight": 47
         },
         {
           "gesture": "smile",
@@ -231,6 +239,10 @@
         {
           "gesture": "none",
           "weight": 10
+        },
+        {
+          "gesture": "wink",
+          "weight": 8
         }
       ]
     },

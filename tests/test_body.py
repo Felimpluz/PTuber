@@ -9,7 +9,7 @@ class BodyTests(unittest.TestCase):
         frames=[m.update(Voice(),ExpressionState(),1/30) for _ in range(300)]
         self.assertGreater(max(p.x for p in frames)-min(p.x for p in frames),9)
         self.assertGreater(max(p.y for p in frames)-min(p.y for p in frames),5)
-        self.assertGreater(max(p.body_sy for p in frames)-min(p.body_sy for p in frames),.04)
+        self.assertGreater(max(p.body_sy for p in frames)-min(p.body_sy for p in frames),.021)
         self.assertTrue(all(p.mouth_open==0 for p in frames))
     def test_accent_and_settle(self):
         m=BodyMotion()
@@ -33,7 +33,7 @@ class BodyTests(unittest.TestCase):
         m=BodyMotion(); f=Voice(.15,.6,200,.9,.4,True,.5)
         frames=[m.update(f,ExpressionState(name="sustained"),1/30) for _ in range(150)]
         self.assertTrue(all(p.gaze_x>9 for p in frames[15:]))
-        self.assertGreater(max(p.body_sy for p in frames)-min(p.body_sy for p in frames),.03)
+        self.assertGreater(max(p.body_sy for p in frames)-min(p.body_sy for p in frames),.02)
     def test_bounds_irregular_frames(self):
         m=BodyMotion()
         for i in range(800):
@@ -41,8 +41,8 @@ class BodyTests(unittest.TestCase):
             p=m.update(f,ExpressionState(name="strong" if f.energy else "silence",pitch_rel=.8),[.016,.033,.10,.004][i%4])
             self.assertTrue(all(math.isfinite(x) for x in vars(p).values()))
             self.assertLessEqual(abs(p.hair_lag-p.x),4.001)
-            self.assertLessEqual(abs(p.scarf_tilt),7)
-            self.assertTrue(.93<=p.body_sy<=1.12)
+            self.assertLessEqual(abs(p.scarf_tilt),11)
+            self.assertTrue(.96<=p.body_sy<=1.055)
     def test_spring_settles(self):
         s=Spring()
         for _ in range(120):p=s.update(1,.016,2.2)

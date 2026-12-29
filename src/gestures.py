@@ -6,12 +6,12 @@ from src.words import WordEvent
 
 DURATION={"none":0.0,"smile":.95,"nod":.8,"raise_brow":.8,
           "look_side":1.1,"tilt":.95,"squint":.9,"sweet_smile":1.15,
-          "happy_eyes":1.0,"sparkle":1.35,"surprised":.95,"shy_bow":1.22,"joy_bounce":1.0,"farewell":1.15}
+          "happy_eyes":1.0,"sparkle":1.35,"surprised":.95,"shy_bow":1.22,"joy_bounce":1.0,"farewell":1.15,"wink":1.05}
 LABELS={"none":"sin gesto especial","smile":"sonrisa","nod":"asentir",
         "raise_brow":"ceja levantada","look_side":"mirada lateral","tilt":"inclinación",
         "squint":"ojos entrecerrados","sweet_smile":"sonrisa tierna",
         "happy_eyes":"ojos felices","sparkle":"destello especial","surprised":"sorpresa",
-        "shy_bow":"mirada tímida","joy_bounce":"rebote alegre","farewell":"despedida"}
+        "shy_bow":"mirada tímida","joy_bounce":"rebote alegre","farewell":"despedida","wink":"guiño"}
 
 @dataclass(frozen=True)
 class Gesture:
@@ -88,8 +88,15 @@ def overlay(base,g,t):
         p.eye_open=min(p.eye_open,max(.18,1-.45*e));p.brows+=2*e
     elif name=="joy_bounce":
         p.y-=8*e*(.6+.4*math.sin(math.tau*progress))
-        p.body_sy*=1+.045*e;p.body_sx*=1-.025*e
+        p.scarf_sy*=1+.10*e;p.scarf_sx*=1-.07*e
         p.smile=max(p.smile,.85*e)
+    elif name=="wink":
+        f=max(.035,1-1.15*e)
+        if side<0:
+            p.eye_left_open=min(p.eye_left_open,f);p.brow_left-=3*e
+        else:
+            p.eye_right_open=min(p.eye_right_open,f);p.brow_right-=3*e
+        p.smile=max(p.smile,.85*e);p.tilt+=4*side*e
     elif name=="farewell":
         p.tilt+=6*e*math.sin(math.tau*progress)
         p.eye_open=min(p.eye_open,max(.25,1-.4*e));p.smile=max(p.smile,.7*e)
@@ -97,5 +104,6 @@ def overlay(base,g,t):
     p.hair_lag=p.x+max(-4,min(4,p.hair_lag-p.x))
     p.hair_sway=max(-20,min(20,p.hair_sway-(p.tilt-base.tilt)*.85))
     p.tilt=max(-13,min(13,p.tilt))
-    p.body_sy=max(.84,min(1.23,p.body_sy))
+    p.body_sy=max(.96,min(1.055,p.body_sy))
+    p.scarf_sy=max(.81,min(1.27,p.scarf_sy))
     return p

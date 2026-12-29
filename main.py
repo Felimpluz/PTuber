@@ -73,7 +73,7 @@ def main():
     clock = pygame.time.Clock()
     renderer = Renderer(Avatar(SUKI),polished=args.full and not args.classic_art)
     analysis = Analyzer(args.gate,args.gain)
-    motion = BodyMotion(style=1 if args.full else 0) if args.body or args.full else ExpressionMotion() if expression_enabled else Motion()
+    motion = BodyMotion(style=1 if args.full else 0,expressive_eyes=args.full,seed=17 if args.demo else None) if args.body or args.full else ExpressionMotion() if expression_enabled else Motion()
     prosody=Prosody() if expression_enabled else None
     state=None
     mic = Microphone(args.device)
