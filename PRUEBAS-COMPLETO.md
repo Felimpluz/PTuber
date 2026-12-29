@@ -18,3 +18,6 @@ En modo completo el cabello tiene deformación continua: la raíz queda fija y l
 - **H** alterna acabado original/pulido.
 - **J** alterna la flexión secundaria de pelo, sin detener la animación corporal.
 - **`--classic-art`** inicia el modo de color original.
+
+## Cuerpo más expresivo
+El modo completo comienza en **Vivo**. Pulsa **B** para alternar **Expresivo**, **Suave** y **Vivo**. Los acentos activan rebotes y el cuerpo se inclina y se estira; al callar vuelve a su respiración. La boca y la dirección de mirada se conservan.

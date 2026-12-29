@@ -97,5 +97,5 @@ def overlay(base,g,t):
     p.hair_lag=p.x+max(-4,min(4,p.hair_lag-p.x))
     p.hair_sway=max(-20,min(20,p.hair_sway-(p.tilt-base.tilt)*.85))
     p.tilt=max(-13,min(13,p.tilt))
-    p.body_sy=max(.91,min(1.15,p.body_sy))
+    p.body_sy=max(.84,min(1.23,p.body_sy))
     return p

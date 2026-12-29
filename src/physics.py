@@ -162,7 +162,8 @@ class Spring:
 
 class BodyMotion:
     """Stage 4. Preserve the approved expression rig; add lived-in motion."""
-    def __init__(self):
+    STYLES=((0.0,"Suave"),(.9,"Vivo"),(1.35,"Expresivo"))
+    def __init__(self,style=0):
         self.expression=ExpressionMotion()
         self.t=0.0
         self.energy=0.0
@@ -176,6 +177,20 @@ class BodyMotion:
         self.hair_end=Spring()
         self.scarf=Spring()
         self.turn=Spring()
+        self.style_index=max(0,min(2,int(style)))
+        self.style_strength=self.STYLES[self.style_index][0]
+        self.gesture_energy=0.0
+        self.pulse=Spring()
+        self.release=Spring()
+        self.posture=Spring()
+        self.bounce=Spring()
+        self.body_twist=Spring()
+    @property
+    def style_name(self):
+        return self.STYLES[self.style_index][1]
+    def cycle_style(self):
+        self.style_index=(self.style_index+1)%len(self.STYLES)
+        return self.style_name
     def update(self, features, state, dt):
         dt=min(max(dt,0),.1)
         self.t+=dt
@@ -205,6 +220,26 @@ class BodyMotion:
         p.body_sx=max(.92,min(1.10,1-.55*chest+.019*breath))
         p.head_sx*=1+.010*activity+.021*a
         p.head_sy*=1-.013*activity-.022*a
+        # Expressive pass: independent torso counterweight, faster syllable
+        # accents, release squash and an irregular idle weight shift.
+        self.style_strength=approach(self.style_strength,self.STYLES[self.style_index][0],dt,4.5)
+        strength=self.style_strength
+        voiced=state.name in ("normal","strong","sustained")
+        loud=max(e,max(0,min(1,(state.relative_db+17)/25))) if voiced else e*.35
+        delta=loud-self.gesture_energy
+        self.gesture_energy=approach(self.gesture_energy,loud,dt,13 if delta>0 else 7)
+        punch=self.pulse.update(min(1,max(0,delta)*3.1)*(.23 if held else 1),dt,3.3,.63)
+        settle=self.release.update(min(1,max(0,-delta)*2.5),dt,2.65,.68)
+        weight_shift=math.sin(t*.78+.48*math.sin(t*.31))
+        posture=self.posture.update(5.5*weight_shift+5.8*pitch,dt,1.25,.73)
+        extra_bob=self.bounce.update(-3.5*breath-5.8*self.gesture_energy-9.5*punch+4.5*settle,dt,2.5,.65)
+        lower_lean=self.body_twist.update(-5.6*weight_shift+3.7*pitch-4.0*punch*math.sin(t*2.0),dt,1.9,.69)
+        p.x+=strength*posture*(.35 if held else 1)
+        p.y+=strength*extra_bob*(.55 if held else 1)
+        p.tilt+=strength*(1.8*weight_shift+1.8*pitch)*(.38 if held else 1)
+        p.body_tilt=max(-12,min(12,p.body_tilt+strength*lower_lean))
+        p.body_sy=max(.84,min(1.23,p.body_sy+strength*(.054*breath+.057*self.gesture_energy+.093*punch-.065*settle)))
+        p.body_sx=max(.85,min(1.17,p.body_sx+strength*(-.031*breath-.038*self.gesture_energy-.055*punch+.047*settle)))
         # Hair follows, never translates away from the face registration.
         delayed=self.hair.update(p.x,dt,1.15,.72)
         p.hair_lag=p.x+max(-4.0,min(4.0,delayed-p.x))
@@ -217,5 +252,5 @@ class BodyMotion:
         p.hair_sway=max(-20,min(20,self.hair_tips.update(tip_drive,dt,1.35,.62)))
         p.hair_spread=max(-6,min(13,self.hair_fan.update(fan_drive,dt,1.9,.72)))
         p.hair_lift=max(-8,min(10,self.hair_end.update(end_drive,dt,1.6,.67)))
-        p.scarf_tilt=max(-7,min(7,self.scarf.update(-.8*p.body_tilt-.12*self.head_side.velocity,dt,1.75,.66)))
+        p.scarf_tilt=max(-7-strength*2,min(7+strength*2,self.scarf.update(-.8*p.body_tilt-.12*self.head_side.velocity-.11*strength*self.body_twist.velocity,dt,1.75,.66)))
         return p

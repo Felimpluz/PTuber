@@ -73,7 +73,7 @@ def main():
     clock = pygame.time.Clock()
     renderer = Renderer(Avatar(SUKI),polished=args.full and not args.classic_art)
     analysis = Analyzer(args.gate,args.gain)
-    motion = BodyMotion() if args.body or args.full else ExpressionMotion() if expression_enabled else Motion()
+    motion = BodyMotion(style=1 if args.full else 0) if args.body or args.full else ExpressionMotion() if expression_enabled else Motion()
     prosody=Prosody() if expression_enabled else None
     state=None
     mic = Microphone(args.device)
@@ -118,6 +118,7 @@ def main():
                     k=event.key
                     if k==pygame.K_ESCAPE: running=False
                     elif k==pygame.K_F1: hud=not hud
+                    elif k==pygame.K_b and isinstance(motion,BodyMotion):motion.cycle_style()
                     elif k==pygame.K_h:renderer.polished=not renderer.polished
                     elif k==pygame.K_j:renderer.hair_motion=not renderer.hair_motion
                     elif k==pygame.K_g: bg=(bg+1)%len(renderer.backgrounds)
@@ -239,6 +240,7 @@ def main():
                 if viseme_note:word_event=viseme_note+(" | "+word_event if word_event else "")
             status=("COMPLETO · " if args.full else "FONEMAS · " if visemes else "BOCA · " if args.mouth_only else "PALABRAS · " if args.words else "CUERPO · " if args.body else "EXPRESIÓN · " if args.expression else "")
             status+=("DEMO: señal simulada" if demo else mic.status)
+            if isinstance(motion,BodyMotion):status+=" · "+motion.style_name+" (B)"
             renderer.draw(screen,pose,features,background=bg,show_hud=hud,
                           status=status,gain=analysis.gain,gate=analysis.gate,
                           device_name="" if demo else mic.name,
