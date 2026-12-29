@@ -172,7 +172,7 @@ class EyeActing:
         self.rng=random.Random(seed)
         self.t=0.
         self.next_glance=1.6;self.glance_end=0.;self.target_x=0.;self.target_y=0.
-        self.x=0.;self.y=0.;self.lid=1.;self.brow_l=0.;self.brow_r=0.
+        self.x=0.;self.y=0.;self.lid=1.;self.brow_l=0.;self.brow_r=0.;self.pitch=0.
         self.next_blink=2.1;self.blink_start=-10.;self.blink_duration=.18
         self.double=False
     def update(self,p,features,state,dt):
@@ -186,7 +186,8 @@ class EyeActing:
             self.next_glance=t+self.rng.uniform(1.65,3.6)
         gx=self.target_x if t<self.glance_end else 0.
         gy=self.target_y if t<self.glance_end else 0.
-        pitch=state.pitch_rel if active else 0.
+        self.pitch=approach(self.pitch,state.pitch_rel if active else 0.,dt,6.5)
+        pitch=self.pitch
         if active:
             gx=gx*.38+pitch*3.2
             gy=gy*.25-pitch*3
@@ -205,8 +206,8 @@ class EyeActing:
         self.lid=approach(self.lid,lid_target,dt,10)
         p.eye_open=max(.10,min(1.18,p.eye_open*self.lid))
         asym=(1.9*math.sin(t*.74)+4.2*pitch) if active else .85*math.sin(t*.75)
-        self.brow_l=approach(self.brow_l,-asym-2*max(0,pitch),dt,10)
-        self.brow_r=approach(self.brow_r,asym-2*max(0,pitch),dt,10)
+        self.brow_l=approach(self.brow_l,-asym-2*max(0,pitch),dt,8)
+        self.brow_r=approach(self.brow_r,asym-2*max(0,pitch),dt,8)
         p.brow_left+=self.brow_l;p.brow_right+=self.brow_r
         if t>=self.next_blink:
             self.blink_start=t;self.blink_duration=self.rng.uniform(.15,.21)
@@ -249,6 +250,10 @@ class BodyMotion:
         self.posture=Spring()
         self.bounce=Spring()
         self.body_twist=Spring()
+        self.body_energy=0.
+        self.filtered_pitch=0.
+        self.pos_x=0.;self.pos_y=0.;self.rot=0.
+        self.stabilize=expressive_eyes
     @property
     def style_name(self):
         return self.STYLES[self.style_index][1]
@@ -258,18 +263,22 @@ class BodyMotion:
     def update(self, features, state, dt):
         dt=min(max(dt,0),.1)
         self.t+=dt
-        p=replace(self.expression.update(features,state,dt))
+        self.filtered_pitch=approach(self.filtered_pitch,state.pitch_rel,dt,6)
+        expression_state=replace(state,pitch_rel=self.filtered_pitch) if self.stabilize else state
+        p=replace(self.expression.update(features,expression_state,dt))
         t=self.t
-        e=max(0,min(1,features.energy))
+        raw_energy=max(0,min(1,features.energy))
+        self.body_energy=approach(self.body_energy,raw_energy,dt,11 if raw_energy>self.body_energy else 7)
+        e=self.body_energy if self.stabilize else raw_energy
         # The derivative creates a quick impulse on stressed syllables, rather
         # than a metronomic bounce. Continuous notes settle into held posture.
-        onset=max(0,e-self.energy)
+        onset=max(0,e-self.energy-(.028 if self.stabilize else 0))
         self.energy=approach(self.energy,e,dt,15 if e>self.energy else 6)
-        a=self.accent.update(min(1,onset*2.7),dt,3.1,.68)
+        a=self.accent.update(min(1,onset*2.7),dt,2.6 if self.stabilize else 3.1,.85 if self.stabilize else .68)
         activity=self.energy
         breath=math.sin(t*1.95+.16*math.sin(t*.48))
         sway=math.sin(t*1.22+.25*math.sin(t*.67))
-        pitch=state.pitch_rel if state.name in ("normal","strong") else 0
+        pitch=(self.filtered_pitch if self.stabilize else state.pitch_rel) if state.name in ("normal","strong") else 0
         # A held gaze stays directed; the torso still breathes underneath.
         held=state.name=="sustained"
         lateral=self.head_side.update(6.8*sway*(1-.45*activity)+4.5*pitch,dt,1.45)
@@ -292,8 +301,8 @@ class BodyMotion:
         loud=max(e,max(0,min(1,(state.relative_db+17)/25))) if voiced else e*.35
         delta=loud-self.gesture_energy
         self.gesture_energy=approach(self.gesture_energy,loud,dt,13 if delta>0 else 7)
-        punch=self.pulse.update(min(1,max(0,delta)*3.1)*(.23 if held else 1),dt,3.3,.63)
-        settle=self.release.update(min(1,max(0,-delta)*2.5),dt,2.65,.68)
+        punch=self.pulse.update(min(1,max(0,delta-(.04 if self.stabilize else 0))*3.1)*(.23 if held else 1),dt,2.65 if self.stabilize else 3.3,.88 if self.stabilize else .63)
+        settle=self.release.update(min(1,max(0,-delta)*2.5),dt,2.3 if self.stabilize else 2.65,.87 if self.stabilize else .68)
         weight_shift=math.sin(t*.78+.48*math.sin(t*.31))
         posture=self.posture.update(5.5*weight_shift+5.8*pitch,dt,1.25,.73)
         extra_bob=self.bounce.update(-3.5*breath-5.8*self.gesture_energy-9.5*punch+4.5*settle,dt,2.5,.65)
@@ -309,6 +318,14 @@ class BodyMotion:
         p.scarf_sx=max(.82,min(1.20,1-.65*scarf_motion+.045*settle))
         p.body_sy=max(.96,min(1.055,1+.47*chest+.012*strength*breath))
         p.body_sx=max(.96,min(1.045,1-.28*chest+.012*breath))
+        if self.stabilize:
+            # Filter the final positional signal independently from fast lip
+            # sync and word gestures. Small pitch/energy fluctuations cannot
+            # turn the entire avatar into a vibrating sprite.
+            self.pos_x=approach(self.pos_x,p.x,dt,7.5)
+            self.pos_y=approach(self.pos_y,p.y,dt,8.0)
+            self.rot=approach(self.rot,p.tilt,dt,7.0)
+            p.x=self.pos_x;p.y=self.pos_y;p.tilt=self.rot
         # Hair follows, never translates away from the face registration.
         delayed=self.hair.update(p.x,dt,1.15,.72)
         p.hair_lag=p.x+max(-4.0,min(4.0,delayed-p.x))

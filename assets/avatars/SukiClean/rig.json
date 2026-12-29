@@ -1,0 +1,229 @@
+{
+  "version": 2,
+  "name": "Suki (limpia)",
+  "parts": {
+    "back_layer": {
+      "file": "parts/back_layer.png",
+      "origin": [
+        76,
+        36
+      ],
+      "size": [
+        408,
+        382
+      ],
+      "original_size": [
+        570,
+        570
+      ]
+    },
+    "face": {
+      "file": "parts/face.png",
+      "origin": [
+        160,
+        156
+      ],
+      "size": [
+        227,
+        182
+      ],
+      "original_size": [
+        570,
+        570
+      ]
+    },
+    "eye_left": {
+      "file": "parts/eye_left.png",
+      "origin": [
+        185,
+        232
+      ],
+      "size": [
+        64,
+        74
+      ],
+      "original_size": [
+        570,
+        570
+      ]
+    },
+    "eye_right": {
+      "file": "parts/eye_right.png",
+      "origin": [
+        300,
+        232
+      ],
+      "size": [
+        63,
+        74
+      ],
+      "original_size": [
+        570,
+        570
+      ]
+    },
+    "eyebrow_left": {
+      "file": "parts/eyebrow_left.png",
+      "origin": [
+        176,
+        206
+      ],
+      "size": [
+        80,
+        45
+      ],
+      "original_size": [
+        570,
+        570
+      ]
+    },
+    "eyebrow_right": {
+      "file": "parts/eyebrow_right.png",
+      "origin": [
+        291,
+        206
+      ],
+      "size": [
+        79,
+        45
+      ],
+      "original_size": [
+        570,
+        570
+      ]
+    },
+    "mouth": {
+      "file": "parts/mouth.png",
+      "origin": [
+        264,
+        296
+      ],
+      "size": [
+        24,
+        8
+      ],
+      "original_size": [
+        570,
+        570
+      ]
+    },
+    "body": {
+      "file": "parts/body.png",
+      "origin": [
+        0,
+        0
+      ],
+      "size": [
+        194,
+        155
+      ],
+      "original_size": [
+        570,
+        570
+      ]
+    },
+    "body_accessory": {
+      "file": "parts/body_accessory.png",
+      "origin": [
+        0,
+        0
+      ],
+      "size": [
+        78,
+        76
+      ],
+      "original_size": [
+        570,
+        570
+      ]
+    },
+    "front_layer": {
+      "file": "parts/front_layer.png",
+      "origin": [
+        87,
+        36
+      ],
+      "size": [
+        373,
+        349
+      ],
+      "original_size": [
+        570,
+        570
+      ]
+    }
+  },
+  "head_pivot": [
+    279.73,
+    329.6
+  ],
+  "body_anchor": [
+    279.73,
+    321.91
+  ],
+  "body_scale": 1.0,
+  "accessory_anchor": [
+    279.73,
+    331.22
+  ],
+  "accessory_scale": 1.0,
+  "mouth_center": [
+    276.08,
+    300.04
+  ],
+  "mouth_safe": [
+    249.35,
+    279.79,
+    302.41,
+    328.39
+  ],
+  "eye_pivots": {
+    "eye_left": [
+      216.95,
+      269.26
+    ],
+    "eye_right": [
+      331.57,
+      269.26
+    ]
+  },
+  "brow_curves": {
+    "left": [
+      [
+        189.41,
+        171.65
+      ],
+      [
+        203.59,
+        169.22
+      ],
+      [
+        221.0,
+        169.62
+      ],
+      [
+        234.77,
+        170.44
+      ]
+    ],
+    "right": [
+      [
+        318.2,
+        170.44
+      ],
+      [
+        333.59,
+        169.62
+      ],
+      [
+        351.41,
+        170.44
+      ],
+      [
+        368.83,
+        172.87
+      ]
+    ]
+  },
+  "notes": "Clean version traced as vector layers from approved image; original Suki preserved."
+}

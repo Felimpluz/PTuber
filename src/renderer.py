@@ -47,6 +47,8 @@ class Renderer:
         self.hair_meshes={}
         self.hair_frames={}
         self.hair_motion=True
+        self.hair_stride=1
+        self.frame_index=0
         self._font = pygame.font.Font(None, 22)
         self._small = pygame.font.Font(None, 19)
         self.backgrounds = [(34, 30, 50), (0, 255, 0), (0, 0, 0), (245, 245, 248)]
@@ -59,6 +61,7 @@ class Renderer:
 
     def draw(self, screen, pose, features, *, background=0, show_hud=True, status="", gain=1, gate=0,
              muted=False, device_name="", calibrating=False, voice_calibrating=False, whisper_calibrating=False, expression=None, word_status="", word_event=""):
+        self.frame_index+=1
         screen.fill(self.backgrounds[background % len(self.backgrounds)])
         w, h = screen.get_size()
         # The rig scene fits in the window; measurements remain on the common
@@ -101,7 +104,7 @@ class Renderer:
                     self.hair_meshes[key]=HairMesh(texture,iy,name=="front_layer")
                 amounts=tuple(round(v*2)/2 for v in (pose.hair_sway,pose.hair_spread,pose.hair_lift))
                 cached=self.hair_frames.get(key)
-                if cached is None or cached[0]!=amounts:
+                if cached is None or (cached[0]!=amounts and self.frame_index%self.hair_stride==0):
                     cached=(amounts,self.hair_meshes[key].render(*amounts))
                     self.hair_frames[key]=cached
                 texture=cached[1]
@@ -193,8 +196,9 @@ class Renderer:
             # Source registration bounds are entirely inside the white face,
             # between the two eyes and above the chin. A loud input cannot
             # carry the mouth past the outline, even while the head stretches.
-            x0,y0 = world_raw(239,267,sx=pose.head_sx,sy=pose.head_sy)
-            x1,y1 = world_raw(290,306,sx=pose.head_sx,sy=pose.head_sy)
+            xlo,ylo,xhi,yhi=self.rig.get('mouth_safe',[239,267,290,306])
+            x0,y0 = world_raw(xlo,ylo,sx=pose.head_sx,sy=pose.head_sy)
+            x1,y1 = world_raw(xhi,yhi,sx=pose.head_sx,sy=pose.head_sy)
             safe = pygame.Rect(math.ceil(x0),math.ceil(y0),max(1,math.floor(x1)-math.ceil(x0)),
                                max(1,math.floor(y1)-math.ceil(y0)))
             fit=min(1,safe.width/lip.get_width(),safe.height/lip.get_height())
@@ -211,13 +215,22 @@ class Renderer:
         # keep those over the irises, and render these separate curves here.
         for key,curve in self.rig.get("brow_curves", {}).items():
             bias=pose.brow_left if key=="left" else pose.brow_right
+            line = list(cubic(*curve,n=18)) if len(curve)==4 else curve
             points = [world(x, y, dy=pose.brows*0.5+bias, sx=pose.head_sx, sy=pose.head_sy)
-                      for x,y in curve]
-            points = [(round(x),round(y)) for x,y in points]
+                      for x,y in line]
             width = max(2, round(6*scale))
-            pygame.draw.lines(screen,(23,15,13),False,points,width)
-            for pt in (points[0],points[-1]):
-                pygame.draw.circle(screen,(23,15,13),pt,max(1,width//2))
+            # Draw the short moving vector brows at 3x then antialias; no
+            # source PNG or facial asset is changed.
+            ox=math.floor(min(x for x,y in points))-width-2
+            oy=math.floor(min(y for x,y in points))-width-2
+            ww=max(1,math.ceil(max(x for x,y in points))-ox+width+2)
+            hh=max(1,math.ceil(max(y for x,y in points))-oy+width+2)
+            aa=3; brow=pygame.Surface((ww*aa,hh*aa),pygame.SRCALPHA)
+            pts=[(round((x-ox)*aa),round((y-oy)*aa)) for x,y in points]
+            pygame.draw.lines(brow,(23,15,13),False,pts,width*aa)
+            for pt in (pts[0],pts[-1]):
+                pygame.draw.circle(brow,(23,15,13),pt,max(1,width*aa//2))
+            screen.blit(pygame.transform.smoothscale(brow,(ww,hh)),(ox,oy))
         if pose.sparkle>.08:
             for x,y,r in ((64,140,12),(489,117,10),(468,72,6)):
                 cx,cy=world(x,y);radius=max(1,r*scale*pose.sparkle)

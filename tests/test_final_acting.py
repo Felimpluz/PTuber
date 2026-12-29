@@ -39,3 +39,33 @@ class FinalActingTests(unittest.TestCase):
         self.assertTrue(all(p.gaze_x>9 for p in seq[25:]))
         self.assertGreater(seq[-1].mouth_open,.5)
 if __name__=="__main__":unittest.main()
+
+class StabilityTests(unittest.TestCase):
+    def test_stabilization_reduces_frame_jitter(self):
+        old=BodyMotion(style=1,expressive_eyes=False)
+        new=BodyMotion(style=1,expressive_eyes=True,seed=17)
+        old_x=[];new_x=[]
+        for i in range(180):
+            e=.22 if i%2 else .66
+            v=Voice(.12,e,180 if i%2 else 270,.9,.35,True,.6)
+            s=ExpressionState(name="normal",relative_db=1,pitch_rel=-.85 if i%2 else .85)
+            old_x.append(old.update(v,s,1/30).x)
+            new_x.append(new.update(v,s,1/30).x)
+        # Remove slow sway by comparing changes of frame velocity.
+        def jitter(xs):
+            return sum(abs(xs[i]-2*xs[i-1]+xs[i-2]) for i in range(12,len(xs)))
+        self.assertLess(jitter(new_x),jitter(old_x)*.60)
+
+class GainCalibrationTests(unittest.TestCase):
+    def test_sensitive_mic_reduces_gain(self):
+        from src.audio import Analyzer
+        a=Analyzer(.012,20)
+        self.assertTrue(a.calibrate_gain(.11))
+        self.assertLess(a.gain,8)
+        self.assertGreater(a.gain,4)
+        self.assertFalse(a.calibrate_gain(.005))
+    def test_quiet_mic_limit(self):
+        from src.audio import Analyzer
+        a=Analyzer(.012,4)
+        self.assertTrue(a.calibrate_gain(.019))
+        self.assertEqual(a.gain,20)

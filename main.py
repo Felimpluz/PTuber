@@ -4,7 +4,7 @@ import os
 import sys
 import math
 
-from src.config import WIDTH, HEIGHT, FPS, SUKI, DEFAULT_GAIN, DEFAULT_GATE
+from src.config import WIDTH, HEIGHT, FPS, SUKI, SUKI_CLEAN, DEFAULT_GAIN, DEFAULT_GATE
 
 
 def parse_args():
@@ -25,6 +25,8 @@ def parse_args():
     p.add_argument("--gain", type=float, default=DEFAULT_GAIN)
     p.add_argument("--fps", type=int, choices=(30,60), default=FPS)
     p.add_argument("--background", choices=("purple","green","black","white"), default="purple")
+    p.add_argument("--low-cpu",action="store_true",help="actualizar malla de cabello con menor frecuencia")
+    p.add_argument("--original-art",action="store_true",help="usar las piezas originales en modo completo")
     p.add_argument("--classic-art",action="store_true",help="conservar materiales planos originales")
     p.add_argument("--hide-hud", action="store_true")
     p.add_argument("--frames", type=int, default=0, help="salir tras n cuadros (pruebas)")
@@ -71,7 +73,8 @@ def main():
     screen = pygame.display.set_mode((WIDTH,HEIGHT), pygame.RESIZABLE)
     pygame.display.set_caption("PTuber | Suki")
     clock = pygame.time.Clock()
-    renderer = Renderer(Avatar(SUKI),polished=args.full and not args.classic_art)
+    clean_art=args.full and not args.original_art
+    renderer = Renderer(Avatar(SUKI_CLEAN if clean_art else SUKI),polished=args.full and not clean_art and not args.classic_art)
     analysis = Analyzer(args.gate,args.gain)
     motion = BodyMotion(style=1 if args.full else 0,expressive_eyes=args.full,seed=17 if args.demo else None) if args.body or args.full else ExpressionMotion() if expression_enabled else Motion()
     prosody=Prosody() if expression_enabled else None
@@ -105,12 +108,16 @@ def main():
     viseme_note=""
     elapsed=0.0
     frame=0
+    average_dt=1/args.fps
     running=True
     features=Voice()
     try:
         while running:
             dt=1/args.fps if args.headless and args.frames else clock.tick(args.fps)/1000
             elapsed+=dt
+            average_dt=average_dt*.94+dt*.06
+            if args.low_cpu or (frame>30 and average_dt>.043):renderer.hair_stride=2
+            elif average_dt<.038:renderer.hair_stride=1
             for event in pygame.event.get():
                 if event.type==pygame.QUIT:
                     running=False
@@ -188,7 +195,11 @@ def main():
                 readings.append(features)
                 if elapsed>=end:
                     ok=prosody.calibrate(readings,analysis.gate)
-                    print("Referencia de voz calibrada." if ok else "No se detectó suficiente voz sonora; repite V.")
+                    if ok and args.full:
+                        analysis.calibrate_gain(prosody.normal_rms)
+                        print(f"Voz normal calibrada. Ganancia recomendada: {analysis.gain:.1f}")
+                    else:
+                        print("Referencia de voz calibrada." if ok else "No se detectó suficiente voz sonora; repite V.")
                     voice_cal=None
             if whisper_cal is not None:
                 end, readings=whisper_cal

@@ -35,6 +35,13 @@ class Analyzer:
             self.noise_floor = max(0.001, float(np.median(rms_values)))
             self.gate = min(0.4, max(0.004, self.noise_floor * 2.5))
 
+    def calibrate_gain(self,normal_rms,target=.58):
+        # Normal speaking should sit near the middle of the animation range.
+        # This avoids clipping the control envelope when gain was set to 20.
+        if not math.isfinite(normal_rms) or normal_rms<=self.gate*1.05:return False
+        self.gain=max(.5,min(20.,target/max(.001,normal_rms-self.gate)))
+        return True
+
     def analyze(self, samples, sample_rate, *, weak_voice=False):
         y = np.asarray(samples, dtype=np.float32).reshape(-1)
         if len(y) < 64 or sample_rate < 8000:

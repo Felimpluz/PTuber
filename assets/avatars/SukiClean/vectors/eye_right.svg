@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="1140" viewBox="0 0 570 570">
+<defs>
+ <linearGradient id="hair" x1="0%" y1="0%" x2="45%" y2="100%"><stop offset="0" stop-color="#ffeb9a"/><stop offset=".64" stop-color="#f6da78"/><stop offset="1" stop-color="#ecd06b"/></linearGradient>
+ <linearGradient id="left" x1="40%" y1="0%" x2="65%" y2="100%"><stop offset="0" stop-color="#f9e184" stop-opacity="0"/><stop offset=".30" stop-color="#f9e184" stop-opacity="0"/><stop offset=".58" stop-color="#f8dc7c" stop-opacity=".8"/><stop offset=".86" stop-color="#ff975a"/><stop offset="1" stop-color="#ff482e"/></linearGradient>
+ <linearGradient id="right" x1="40%" y1="0%" x2="30%" y2="100%"><stop offset="0" stop-color="#f9df82" stop-opacity="0"/><stop offset=".30" stop-color="#f9df82" stop-opacity="0"/><stop offset=".58" stop-color="#f7dc7b" stop-opacity=".8"/><stop offset=".84" stop-color="#7ed3f3"/><stop offset="1" stop-color="#49afea"/></linearGradient>
+ <linearGradient id="face" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0" stop-color="#f2eaf8"/><stop offset=".30" stop-color="#fffdfd"/><stop offset="1" stop-color="#fcf8fb"/></linearGradient>
+ <linearGradient id="dress" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0" stop-color="#a17ace"/><stop offset="1" stop-color="#7750a8"/></linearGradient>
+ <linearGradient id="pink" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0" stop-color="#ff6bd0"/><stop offset="1" stop-color="#ff3dbd"/></linearGradient>
+</defs><g transform="translate(26.6 5.6) scale(.405)"><ellipse cx="753" cy="651" rx="77" ry="90" fill="#d4057c"/><ellipse cx="755" cy="674" rx="63" ry="61" fill="#ff42cb"/></g></svg>
