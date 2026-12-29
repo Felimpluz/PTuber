@@ -52,15 +52,27 @@ class Renderer:
         body_x, body_y = self.rig["body_anchor"]
         body_scale = self.rig["body_scale"]
         # Behind hair, body overlaps the head instead of floating below it.
-        anchored("body", body_x, body_y, body_scale*pose.body_sx, body_scale*pose.body_sy)
         sprite("back_layer", offset=(pose.hair_lag-pose.x, 1.5*pose.voice), sx=pose.head_sx, sy=pose.head_sy)
+        anchored("body", body_x, body_y, body_scale*pose.body_sx, body_scale*pose.body_sy)
         sprite("face")
-        for eye in ("eye_left","eye_right"):
-            sprite(eye, crop_y=pose.eye_open, pivot=self.rig["eye_pivots"][eye][1])
-        for brow, eye in (("eyebrow_left","eye_left"), ("eyebrow_right","eye_right")):
-            pivot = self.rig["eye_pivots"][eye][1]
-            sprite(brow, offset=(0,pose.brows+4*(1-pose.eye_open)),
-                   crop_y=0.45+0.55*pose.eye_open, pivot=pivot-19)
+        for eye, lash in (("eye_left", "eyebrow_left"), ("eye_right", "eyebrow_right")):
+            pivot_x, pivot_y = self.rig["eye_pivots"][eye]
+            # The so-called eyebrows in the original are upper lashes with a
+            # white highlight. They must meet the compressed iris, not hover
+            # above it as a separate expression layer during a blink.
+            if pose.eye_open < 0.15:
+                center = world(pivot_x, pivot_y, sx=pose.head_sx, sy=pose.head_sy)
+                half = max(3, round(26*scale))
+                pts = [(round(center[0]+x*half), round(center[1]+4*scale*(1-x*x)))
+                       for x in (-1,-.75,-.5,-.25,0,.25,.5,.75,1)]
+                pygame.draw.lines(screen, (55,23,93), False, pts, max(2, round(4*scale)))
+            else:
+                sprite(eye, crop_y=pose.eye_open, pivot=pivot_y)
+                lp = self.avatar.parts[lash]
+                lash_center = lp.origin[1]+lp.image.get_height()/2
+                closure = 1-pose.eye_open
+                sprite(lash, offset=(0,(pivot_y-lash_center)*closure+pose.brows*pose.eye_open),
+                       crop_y=max(0.12,pose.eye_open), pivot=lash_center)
         mouth_x, mouth_y = self.rig["mouth_center"]
         if pose.mouth_open < 0.075:
             sprite("mouth")

@@ -36,7 +36,7 @@ def prepare():
         "head_pivot": [279, 312],
         "body_anchor": [279, 333],
         "body_scale": 1.55,
-        "accessory_anchor": [279, 404],
+        "accessory_anchor": [279, 392],
         "mouth_center": [264.5, 285],
         "eye_pivots": {"eye_left": [208.5, 246], "eye_right": [324.5, 253.5]},
         "notes": "Original PNGs untouched; cropped drawable pieces use source-canvas registration."

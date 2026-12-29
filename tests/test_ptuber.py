@@ -154,6 +154,22 @@ class RigRenderTests(unittest.TestCase):
         for _ in range(30): p=m.update(f,1/30)
         self.renderer.draw(self.screen,p,f,show_hud=False)
         self.assertNotEqual(idle,pygame.image.tobytes(self.screen,"RGB"))
+    def test_closed_eyes_do_not_leave_pink_iris_slivers(self):
+        from src.physics import Pose
+        self.renderer.draw(self.screen,Pose(),Voice(),show_hud=False)
+        # In the same head coordinates: pink iris and pink cheek silhouettes
+        # should be absent in the closed-lid eye region, not a floating sliver.
+        a=pygame.surfarray.array3d(self.screen)[370:562,230:288]
+        pink=lambda z:int(np.count_nonzero((z[:,:,0]>160)&(z[:,:,1]<130)&(z[:,:,2]>75)))
+        self.renderer.draw(self.screen,Pose(eye_open=.08),Voice(),show_hud=False)
+        b=pygame.surfarray.array3d(self.screen)[370:562,230:288]
+        self.assertGreater(pink(a),500)
+        self.assertLess(pink(b),15)
+    def test_body_drawn_in_front_of_back_hair(self):
+        self.renderer.draw(self.screen,Motion().pose,Voice(),show_hud=False)
+        # The intended shirt shoulder covers the lower central back hair.
+        r,g,b,_=self.screen.get_at((480,370))
+        self.assertGreater(b,r)
     def test_green_chroma(self):
         self.renderer.draw(self.screen,Motion().pose,Voice(),background=1,show_hud=False)
         self.assertEqual(self.screen.get_at((0,0))[:3],(0,255,0))
