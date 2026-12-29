@@ -59,6 +59,8 @@ def overlay(base,g,t):
     progress=max(0,min(1,(t-g.start)/g.duration))
     e=math.sin(math.pi*progress)*g.intensity
     name=g.name;side=g.side
+    if g.phrase in ('bonis','qué lindo','me encanta','perdón') or name in ('sweet_smile','shy_bow','wink'):
+        p.blush=max(p.blush,min(.95,e*.9))
     if name=="smile":
         p.smile=max(p.smile,e);p.eye_open=min(p.eye_open,1-.22*e)
     elif name=="nod":

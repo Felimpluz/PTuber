@@ -127,6 +127,7 @@ def main():
                     elif k==pygame.K_F1: hud=not hud
                     elif k==pygame.K_b and isinstance(motion,BodyMotion):motion.cycle_style()
                     elif k==pygame.K_h:renderer.polished=not renderer.polished
+                    elif k==pygame.K_r:renderer.blush_enabled=not renderer.blush_enabled
                     elif k==pygame.K_j:renderer.hair_motion=not renderer.hair_motion
                     elif k==pygame.K_g: bg=(bg+1)%len(renderer.backgrounds)
                     elif k==pygame.K_p and worker:

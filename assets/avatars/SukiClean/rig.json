@@ -225,5 +225,15 @@
       ]
     ]
   },
-  "notes": "Clean version traced as vector layers from approved image; original Suki preserved."
+  "notes": "Clean version traced as vector layers from approved image; original Suki preserved.",
+  "blush_centers": [
+    [
+      192.25,
+      306.11
+    ],
+    [
+      359.92,
+      306.11
+    ]
+  ]
 }

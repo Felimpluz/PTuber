@@ -70,6 +70,7 @@ def mapxy(x,y): return [round(26.6+.405*x,2),round(5.6+.405*y,2)]
 rig={"version":2,"name":"Suki (limpia)","parts":{},"head_pivot":mapxy(625,800),
      "body_anchor":mapxy(625,781),"body_scale":1.0,"accessory_anchor":mapxy(625,804),
      "accessory_scale":1.0,"mouth_center":mapxy(616,727),
+     "blush_centers":[mapxy(409,742),mapxy(823,742)],
      "mouth_safe":[*mapxy(550,677),*mapxy(681,797)],
      "eye_pivots":{"eye_left":mapxy(470,651),"eye_right":mapxy(753,651)},
      "brow_curves":{"left":[mapxy(402,410),mapxy(437,404),mapxy(480,405),mapxy(514,407)],

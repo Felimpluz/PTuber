@@ -41,6 +41,7 @@ class Pose:
     eye_left_open: float = 1
     eye_right_open: float = 1
     gaze_y: float = 0
+    blush: float = 0
 
 
 class Motion:

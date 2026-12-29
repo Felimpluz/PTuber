@@ -42,12 +42,15 @@ class Renderer:
     def __init__(self, avatar, polished=False):
         self.avatar = avatar
         self.rig = avatar.rig
+        self.clean_rig=self.rig.get('version',1)>=2
         self.polished=polished
         self.lit_parts={}
         self.hair_meshes={}
         self.hair_frames={}
         self.hair_motion=True
         self.hair_stride=1
+        self.blush_enabled=True
+        self.blush_cache={}
         self.frame_index=0
         self._font = pygame.font.Font(None, 22)
         self._small = pygame.font.Font(None, 19)
@@ -90,7 +93,7 @@ class Renderer:
                 screen.blit(img,(round(pos[0]),round(pos[1])))
             else:
                 center=rotate_point(pos[0]+img.get_width()/2,pos[1]+img.get_height()/2)
-                img=pygame.transform.rotozoom(img,-pose.tilt,1) if self.polished else pygame.transform.rotate(img,-pose.tilt)
+                img=pygame.transform.rotozoom(img,-pose.tilt,1) if self.polished or self.clean_rig else pygame.transform.rotate(img,-pose.tilt)
                 screen.blit(img,img.get_rect(center=(round(center[0]),round(center[1]))))
 
         def sprite(name, *, offset=(0,0), sx=None, sy=None, crop_y=1, pivot=None):
@@ -133,7 +136,7 @@ class Renderer:
                 half=img.get_height()/2
                 rad=math.radians(angle)
                 center=(x-half*math.sin(rad),y+half*math.cos(rad))
-                rot=pygame.transform.rotozoom(img,-angle,1) if self.polished else pygame.transform.rotate(img,-angle)
+                rot=pygame.transform.rotozoom(img,-angle,1) if self.polished or self.clean_rig else pygame.transform.rotate(img,-angle)
                 screen.blit(rot,rot.get_rect(center=(round(center[0]),round(center[1]))))
 
         body_x, body_y = self.rig["body_anchor"]
@@ -154,6 +157,27 @@ class Renderer:
         anchored("body_accessory", scarf_anchor, scarf_scale*pose.body_sx*pose.scarf_sx, scarf_scale*pose.body_sy*pose.scarf_sy,
                  pose.body_tilt+pose.scarf_tilt)
         sprite("face")
+        if self.blush_enabled:
+            centers=self.rig.get("blush_centers",[])
+            intensity=max(0,min(1,(.12 if centers else 0)+pose.blush*.88))
+            if intensity>.01:
+                if not centers:centers=[(186,288),(354,292)]
+                # A procedural soft pink blush behind the eyes, bound to face.
+                ww=max(6,round(32*scale*pose.head_sx));hh=max(4,round(12*scale*pose.head_sy))
+                level=round(intensity*12)
+                key=(ww,hh,level)
+                if key not in self.blush_cache:
+                    sheet=pygame.Surface((ww*3,hh*3),pygame.SRCALPHA)
+                    for i in range(8,0,-1):
+                        sw=max(1,round(ww*3*i/8));sh=max(1,round(hh*3*i/8))
+                        opacity=round((24+145*level/12)*(1.0-i/10))
+                        pygame.draw.ellipse(sheet,(247,91,159,opacity),sheet.get_rect(center=(ww*3//2,hh*3//2)).inflate(sw-ww*3,sh-hh*3))
+                    if len(self.blush_cache)>48:self.blush_cache.clear()
+                    self.blush_cache[key]=pygame.transform.smoothscale(sheet,(ww,hh))
+                blush=self.blush_cache[key]
+                for x,y in centers:
+                    center=world_raw(x,y,sx=pose.head_sx,sy=pose.head_sy)
+                    blit_rotated(blush,(center[0]-ww/2,center[1]-hh/2))
         for eye, lash in (("eye_left", "eyebrow_left"), ("eye_right", "eyebrow_right")):
             pivot_x, pivot_y = self.rig["eye_pivots"][eye]
             # The so-called eyebrows in the original are upper lashes with a
