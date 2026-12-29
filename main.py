@@ -1,221 +1,128 @@
-import pygame
+"""PTuber entry point. Run normally for microphone or --demo for a silent test."""
+import argparse
+import os
 import sys
-import math
+import time
 
-# -----------------------------
-# Iniciar Pygame
-# -----------------------------
-
-pygame.init()
-
-# -----------------------------
-# Ventana
-# -----------------------------
-
-ANCHO = 1280
-ALTO = 720
-
-pantalla = pygame.display.set_mode((ANCHO, ALTO))
-pygame.display.set_caption("PTuber")
-
-reloj = pygame.time.Clock()
-
-# -----------------------------
-# Cargar imágenes
-# -----------------------------
-
-ruta = "assets/avatars/Suki/"
-
-back_layer = pygame.image.load(ruta + "back_layer.png").convert_alpha()
-body = pygame.image.load(ruta + "body.png").convert_alpha()
-face = pygame.image.load(ruta + "face.png").convert_alpha()
-eye_left = pygame.image.load(ruta + "eye_left.png").convert_alpha()
-eye_right = pygame.image.load(ruta + "eye_right.png").convert_alpha()
-eyebrow_left = pygame.image.load(ruta + "eyebrow_left.png").convert_alpha()
-eyebrow_right = pygame.image.load(ruta + "eyebrow_right.png").convert_alpha()
-mouth = pygame.image.load(ruta + "mouth.png").convert_alpha()
-front_layer = pygame.image.load(ruta + "front_layer.png").convert_alpha()
-body_accessory = pygame.image.load(ruta + "body_accessory.png").convert_alpha()
-
-# -----------------------------
-# Posición base
-# -----------------------------
-
-BASE_X = 300
-BASE_Y = 100
-
-# -----------------------------
-# Offsets
-# -----------------------------
-
-BODY_OFFSET_X = 210
-BODY_OFFSET_Y = 530
-
-ACCESSORY_OFFSET_X = 25
-ACCESSORY_OFFSET_Y = 10
-
-HEAD_OFFSET_X = 0
-HEAD_OFFSET_Y = 0
-
-EYES_OFFSET_X = 0
-EYES_OFFSET_Y = -1
-
-BROWS_OFFSET_X = 0
-BROWS_OFFSET_Y = -2
-
-MOUTH_OFFSET_X = 0
-MOUTH_OFFSET_Y = 0
-
-FRONT_OFFSET_X = 0
-FRONT_OFFSET_Y = 1
-
-BACK_OFFSET_X = 0
-BACK_OFFSET_Y = 0
-
-# -----------------------------
-# Tiempo
-# -----------------------------
-
-tiempo = 0.03
-
-# -----------------------------
-# Bucle principal
-# -----------------------------
-
-ejecutando = True
-
-while ejecutando:
-
-    # -------------------------
-    # Eventos
-    # -------------------------
-
-    for evento in pygame.event.get():
-        if evento.type == pygame.QUIT:
-            ejecutando = False
-
-    # -------------------------
-    # Tiempo
-    # -------------------------
-
-    tiempo += 0.10
+from src.config import WIDTH, HEIGHT, FPS, SUKI, DEFAULT_GAIN, DEFAULT_GATE
 
 
-    # =========================================================
-    # CUERPO
-    # =========================================================
+def parse_args():
+    p = argparse.ArgumentParser(description="PTuber — avatar procedural 2D")
+    p.add_argument("--demo", action="store_true", help="simulación de voz sin micrófono")
+    p.add_argument("--device", type=int, help="índice de micrófono (ver --list-devices)")
+    p.add_argument("--list-devices", action="store_true")
+    p.add_argument("--gate", type=float, default=DEFAULT_GATE)
+    p.add_argument("--gain", type=float, default=DEFAULT_GAIN)
+    p.add_argument("--fps", type=int, choices=(30,60), default=FPS)
+    p.add_argument("--background", choices=("purple","green","black","white"), default="purple")
+    p.add_argument("--hide-hud", action="store_true")
+    p.add_argument("--frames", type=int, default=0, help="salir tras n cuadros (pruebas)")
+    p.add_argument("--snapshot", help="guardar última imagen antes de salir")
+    p.add_argument("--headless", action="store_true", help="prueba sin ventana física")
+    return p.parse_args()
 
-    body_x = BASE_X + BODY_OFFSET_X
-    body_y = BASE_Y + BODY_OFFSET_Y
 
-    # =========================================================
-    # ACCESORIO DEL CUERPO
-    # =========================================================
+def main():
+    args = parse_args()
+    if args.headless:
+        os.environ["SDL_VIDEODRIVER"] = "dummy"
+        os.environ["SDL_AUDIODRIVER"] = "dummy"
+    os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT","1")
+    import pygame
+    from src.audio import Analyzer, Microphone, Voice, demo_samples, input_devices
+    from src.avatar import Avatar
+    from src.physics import Motion
+    from src.renderer import Renderer
+    if args.list_devices:
+        try:
+            devices = input_devices()
+            for i, name, rate in devices:
+                print(f"{i}: {name} ({rate} Hz)")
+            if not devices:
+                print("No hay dispositivos de entrada disponibles.")
+            return 0
+        except Exception as e:
+            print("No se pudo consultar el micrófono:", e)
+            return 1
+    if not 0.001 <= args.gate <= 0.4 or not 0.5 <= args.gain <= 20:
+        print("Usa --gate entre 0.001 y 0.4 y --gain entre 0.5 y 20.")
+        return 2
+    pygame.display.init()
+    pygame.font.init()
+    screen = pygame.display.set_mode((WIDTH,HEIGHT), pygame.RESIZABLE)
+    pygame.display.set_caption("PTuber | Suki")
+    clock = pygame.time.Clock()
+    renderer = Renderer(Avatar(SUKI))
+    analysis = Analyzer(args.gate,args.gain)
+    motion = Motion()
+    mic = Microphone(args.device)
+    demo=args.demo
+    hud=not args.hide_hud
+    bg=("purple","green","black","white").index(args.background)
+    if not demo:
+        mic.start()
+        if mic.error:
+            print(f"Micrófono no disponible: {mic.error}. Usa D para probar la animación.")
+    calibration=None
+    frame=0
+    running=True
+    features=Voice()
+    try:
+        while running:
+            dt=clock.tick(args.fps)/1000
+            if args.headless and args.frames:
+                dt=1/args.fps
+            for event in pygame.event.get():
+                if event.type==pygame.QUIT:
+                    running=False
+                elif event.type==pygame.KEYDOWN:
+                    k=event.key
+                    if k==pygame.K_ESCAPE: running=False
+                    elif k==pygame.K_F1: hud=not hud
+                    elif k==pygame.K_g: bg=(bg+1)%len(renderer.backgrounds)
+                    elif k==pygame.K_d:
+                        demo=not demo
+                        calibration=None
+                        if demo: mic.stop()
+                        else: mic.start()
+                    elif k==pygame.K_m:
+                        demo=False
+                        calibration=None
+                        if mic.active: mic.stop()
+                        else: mic.start()
+                    elif k==pygame.K_c and mic.active and not demo:
+                        calibration=(motion.t+2.0,[])
+                    elif k in (pygame.K_PLUS,pygame.K_EQUALS,pygame.K_KP_PLUS):
+                        analysis.gain=min(20,analysis.gain+0.5)
+                    elif k in (pygame.K_MINUS,pygame.K_KP_MINUS):
+                        analysis.gain=max(0.5,analysis.gain-0.5)
+            if not running: break
+            samples, rate = demo_samples(motion.t) if demo else mic.read()
+            features=analysis.analyze(samples,rate)
+            if calibration is not None:
+                end, readings=calibration
+                if len(samples): readings.append(features.rms)
+                if motion.t>=end:
+                    analysis.calibrate(readings)
+                    calibration=None
+            pose=motion.update(features,dt)
+            renderer.draw(screen,pose,features,background=bg,show_hud=hud,
+                          status="DEMO: señal simulada" if demo else mic.status,
+                          gain=analysis.gain,gate=analysis.gate,
+                          device_name="" if demo else mic.name,
+                          calibrating=calibration is not None)
+            pygame.display.flip()
+            frame+=1
+            if args.frames and frame>=args.frames:
+                break
+        if args.snapshot:
+            pygame.image.save(screen,args.snapshot)
+    finally:
+        mic.stop()
+        pygame.quit()
+    print(f"PTuber cerrado correctamente; {frame} cuadros.")
+    return 0
 
-    accessory_x = body_x + ACCESSORY_OFFSET_X
-    accessory_y = body_y + ACCESSORY_OFFSET_Y
-
-    # Squash & Stretch
-
-    escala_y = 1.0 + math.sin(tiempo) * 0.03
-    escala_x = 1.0 - math.sin(tiempo) * 0.02
-
-    nuevo_ancho = int(body.get_width() * escala_x)
-    nuevo_alto = int(body.get_height() * escala_y)
-    
-
-    body_escalado = pygame.transform.scale(
-        body,
-        (nuevo_ancho, nuevo_alto)
-    )
-
-    body_draw_x = body_x - (nuevo_ancho - body.get_width()) // 2
-    body_draw_y = body_y - (nuevo_alto - body.get_height())
-
-    # =========================================================
-    # RESPIRACIÓN DEL ACCESORIO
-    # =========================================================
-
-    escala_acc_x = 1.0 - math.sin(tiempo) * 0.14
-    escala_acc_y = 1.0 - math.sin(tiempo) * 0.02
-
-    nuevo_ancho_acc = int(body_accessory.get_width() * escala_acc_x)
-    nuevo_alto_acc = int(body_accessory.get_height() * escala_acc_y)
-
-    accessory_escalado = pygame.transform.scale(
-        body_accessory,
-        (nuevo_ancho_acc, nuevo_alto_acc)
-   )
-
-    accessory_draw_x = accessory_x - (nuevo_ancho_acc - body_accessory.get_width()) // 2
-    accessory_draw_y = accessory_y - math.sin(tiempo) * 2
-    
-    # =========================================================
-    # CABEZA
-    # =========================================================
-
-    head_x = (
-        BASE_X
-        + HEAD_OFFSET_X
-        + math.sin(tiempo * 0.8) * 3
-    )
-
-    head_y = (
-        BASE_Y
-        + HEAD_OFFSET_Y
-        + math.cos(tiempo * 0.8) * 2
-    )
-
-    # =========================================================
-    # OJOS
-    # =========================================================
-
-    eyes_x = head_x + EYES_OFFSET_X
-    eyes_y = head_y + EYES_OFFSET_Y
-
-    # =========================================================
-    # CEJAS
-    # =========================================================
-
-    brows_x = head_x + BROWS_OFFSET_X
-    brows_y = head_y + BROWS_OFFSET_Y
-
-    # =========================================================
-    # BOCA
-    # =========================================================
-
-    mouth_x = head_x + MOUTH_OFFSET_X
-    mouth_y = head_y + MOUTH_OFFSET_Y
-
-    # =========================================================
-    # CABELLO
-    # =========================================================
-
-    front_x = head_x + FRONT_OFFSET_X
-    front_y = head_y + FRONT_OFFSET_Y
-
-    back_x = head_x + BACK_OFFSET_X
-    back_y = head_y + BACK_OFFSET_Y
-
-    # -------------------------
-    # Dibujar
-    # -------------------------
-
-    pantalla.fill((40, 40, 40))
-
-    pantalla.blit(back_layer, (back_x, back_y))
-    pantalla.blit(body_escalado, (body_draw_x, body_draw_y))
-    pantalla.blit(face, (head_x, head_y))
-    pantalla.blit(eye_left, (eyes_x, eyes_y))
-    pantalla.blit(eye_right, (eyes_x, eyes_y))
-    pantalla.blit(eyebrow_left, (brows_x, brows_y))
-    pantalla.blit(eyebrow_right, (brows_x, brows_y))
-    pantalla.blit(mouth, (mouth_x, mouth_y))
-    pantalla.blit(front_layer, (front_x, front_y))
-    pantalla.blit(accessory_escalado, (accessory_draw_x, accessory_draw_y))
-
-    pygame.display.flip()
-    reloj.tick(60)
-
-pygame.quit()
-sys.exit()
+if __name__ == "__main__":
+    sys.exit(main())

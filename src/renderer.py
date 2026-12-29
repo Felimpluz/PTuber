@@ -1,1 +1,108 @@
+"""Procedural rendering; source sprites are never swapped between poses."""
+import math
+import pygame
 
+
+class Renderer:
+    def __init__(self, avatar):
+        self.avatar = avatar
+        self.rig = avatar.rig
+        self._font = pygame.font.Font(None, 22)
+        self._small = pygame.font.Font(None, 19)
+        self.backgrounds = [(34, 30, 50), (0, 255, 0), (0, 0, 0), (245, 245, 248)]
+
+    def draw(self, screen, pose, features, *, background=0, show_hud=True, status="", gain=1, gate=0,
+             muted=False, device_name="", calibrating=False):
+        screen.fill(self.backgrounds[background % len(self.backgrounds)])
+        w, h = screen.get_size()
+        # The rig scene fits in the window; measurements remain on the common
+        # original registration canvas instead of arranging PNGs by dimensions.
+        scene_h = max(100, h - 94) if show_hud else h
+        scale = min(w/960, scene_h/540)
+        registration = (w/2 - 279*scale, scene_h/2 - 252*scale)
+        px, py = self.rig["head_pivot"]
+        head_dx, head_dy = pose.x, pose.y
+
+        def world(x, y, dx=0, dy=0, sx=1, sy=1):
+            return (registration[0] + (px+(x-px)*sx+head_dx+dx)*scale,
+                    registration[1] + (py+(y-py)*sy+head_dy+dy)*scale)
+
+        def sprite(name, *, offset=(0,0), sx=None, sy=None, crop_y=1, pivot=None):
+            part = self.avatar.parts[name]
+            ix, iy = part.origin
+            iw, ih = part.image.get_size()
+            sx = pose.head_sx if sx is None else sx
+            sy = pose.head_sy if sy is None else sy
+            if pivot is not None:
+                iy = pivot + (iy-pivot)*crop_y
+            size = (max(1, round(iw*sx*scale)), max(1, round(ih*sy*crop_y*scale)))
+            pos = world(ix, iy, *offset, sx, sy)
+            img = pygame.transform.smoothscale(part.image, size)
+            screen.blit(img, (round(pos[0]), round(pos[1])))
+
+        def anchored(name, cx, top, sx, sy, dy=0):
+            part = self.avatar.parts[name]
+            iw, ih = part.image.get_size()
+            img = pygame.transform.smoothscale(part.image, (max(1, round(iw*sx*scale)),
+                                                           max(1, round(ih*sy*scale))))
+            x = registration[0]+(cx+head_dx*0.35)*scale - img.get_width()/2
+            y = registration[1]+(top+head_dy*0.40+dy)*scale
+            screen.blit(img, (round(x), round(y)))
+
+        body_x, body_y = self.rig["body_anchor"]
+        body_scale = self.rig["body_scale"]
+        # Behind hair, body overlaps the head instead of floating below it.
+        anchored("body", body_x, body_y, body_scale*pose.body_sx, body_scale*pose.body_sy)
+        sprite("back_layer", offset=(pose.hair_lag-pose.x, 1.5*pose.voice), sx=pose.head_sx, sy=pose.head_sy)
+        sprite("face")
+        for eye in ("eye_left","eye_right"):
+            sprite(eye, crop_y=pose.eye_open, pivot=self.rig["eye_pivots"][eye][1])
+        for brow, eye in (("eyebrow_left","eye_left"), ("eyebrow_right","eye_right")):
+            pivot = self.rig["eye_pivots"][eye][1]
+            sprite(brow, offset=(0,pose.brows+4*(1-pose.eye_open)),
+                   crop_y=0.45+0.55*pose.eye_open, pivot=pivot-19)
+        mouth_x, mouth_y = self.rig["mouth_center"]
+        if pose.mouth_open < 0.075:
+            sprite("mouth")
+        else:
+            # Continuous lip geometry, rather than a sequence of pre-drawn PNGs.
+            cx, cy = world(mouth_x, mouth_y, sx=pose.head_sx, sy=pose.head_sy)
+            mw = max(5, round((19 + 16*pose.mouth_wide + 3*pose.mouth_open)*scale))
+            mh = max(3, round((3 + 32*pose.mouth_open)*scale))
+            box = pygame.Rect(0, 0, mw, mh)
+            box.center = (round(cx), round(cy+mh*0.23))
+            pygame.draw.ellipse(screen, (196,22,111), box)
+            if mh >= 6:
+                inside = box.inflate(-max(2,round(3*scale)), -max(2,round(3*scale)))
+                if inside.w > 0 and inside.h > 0:
+                    pygame.draw.ellipse(screen, (70,18,78), inside)
+                    if inside.h > 7:
+                        tongue = pygame.Rect(0,0,max(1,inside.w//2),max(1,inside.h//3))
+                        tongue.midbottom=(inside.centerx,inside.bottom-1)
+                        pygame.draw.ellipse(screen,(245,83,177),tongue)
+            # Front hair occludes the face as in the supplied artwork.
+        sprite("front_layer", offset=((pose.hair_lag-pose.x)*0.45, -0.8*pose.voice))
+        ax, ay = self.rig["accessory_anchor"]
+        # Body accessory reacts to the same deformation and remains attached.
+        anchored("body_accessory", ax, ay, 1.25*pose.body_sx, 1.25*pose.body_sy)
+        if show_hud:
+            self.hud(screen, features, status, gain, gate, device_name, calibrating)
+
+    def hud(self, screen, f, status, gain, gate, device_name, calibrating):
+        w,h=screen.get_size()
+        pane=pygame.Surface((w,94), pygame.SRCALPHA)
+        pane.fill((22,18,34,230))
+        screen.blit(pane,(0,h-94))
+        def label(line,x,y,color=(229,221,247), small=False):
+            screen.blit((self._small if small else self._font).render(line,True,color),(x,y))
+        label("PTuber  /  Suki",14,12)
+        label(status + (" · " + device_name[:36] if device_name else ""),14,35, (111,231,178),True)
+        label("F1 HUD    G fondo    M micrófono    D demo    C calibrar    +/- sensibilidad",14,h-23, small=True)
+        rect=pygame.Rect(14,h-70,max(110,w//4),11)
+        pygame.draw.rect(screen,(63,56,83),rect,border_radius=5)
+        pygame.draw.rect(screen,(235,99,201),pygame.Rect(rect.x,rect.y,max(0,int(rect.w*f.energy)),rect.h),border_radius=5)
+        hz=f"{f.pitch:.0f} Hz" if f.voiced else "— Hz"
+        label(f"Voz {f.rms:.3f}  |  {hz}  |  Ganancia {gain:.1f}  |  Umbral {gate:.3f}",
+              rect.right+16,h-73,small=True)
+        if calibrating:
+            label("Calibrando: guarda silencio 2 segundos",14,58,(250,206,97),True)

@@ -1,0 +1,184 @@
+{
+  "version": 1,
+  "name": "Suki",
+  "parts": {
+    "back_layer": {
+      "file": "parts/back_layer.png",
+      "origin": [
+        76,
+        36
+      ],
+      "size": [
+        407,
+        363
+      ],
+      "original_size": [
+        570,
+        570
+      ]
+    },
+    "body": {
+      "file": "parts/body.png",
+      "origin": [
+        0,
+        0
+      ],
+      "size": [
+        117,
+        92
+      ],
+      "original_size": [
+        117,
+        92
+      ]
+    },
+    "body_accessory": {
+      "file": "parts/body_accessory.png",
+      "origin": [
+        0,
+        0
+      ],
+      "size": [
+        67,
+        64
+      ],
+      "original_size": [
+        67,
+        64
+      ]
+    },
+    "face": {
+      "file": "parts/face.png",
+      "origin": [
+        155,
+        148
+      ],
+      "size": [
+        236,
+        172
+      ],
+      "original_size": [
+        570,
+        570
+      ]
+    },
+    "eye_left": {
+      "file": "parts/eye_left.png",
+      "origin": [
+        177,
+        205
+      ],
+      "size": [
+        63,
+        81
+      ],
+      "original_size": [
+        570,
+        570
+      ]
+    },
+    "eye_right": {
+      "file": "parts/eye_right.png",
+      "origin": [
+        292,
+        213
+      ],
+      "size": [
+        65,
+        81
+      ],
+      "original_size": [
+        570,
+        570
+      ]
+    },
+    "eyebrow_left": {
+      "file": "parts/eyebrow_left.png",
+      "origin": [
+        163,
+        190
+      ],
+      "size": [
+        86,
+        46
+      ],
+      "original_size": [
+        570,
+        570
+      ]
+    },
+    "eyebrow_right": {
+      "file": "parts/eyebrow_right.png",
+      "origin": [
+        288,
+        197
+      ],
+      "size": [
+        86,
+        53
+      ],
+      "original_size": [
+        570,
+        570
+      ]
+    },
+    "mouth": {
+      "file": "parts/mouth.png",
+      "origin": [
+        252,
+        280
+      ],
+      "size": [
+        25,
+        10
+      ],
+      "original_size": [
+        570,
+        570
+      ]
+    },
+    "front_layer": {
+      "file": "parts/front_layer.png",
+      "origin": [
+        95,
+        57
+      ],
+      "size": [
+        344,
+        320
+      ],
+      "original_size": [
+        570,
+        570
+      ]
+    }
+  },
+  "head_pivot": [
+    279,
+    312
+  ],
+  "body_anchor": [
+    279,
+    333
+  ],
+  "body_scale": 1.55,
+  "accessory_anchor": [
+    279,
+    404
+  ],
+  "mouth_center": [
+    264.5,
+    285
+  ],
+  "eye_pivots": {
+    "eye_left": [
+      208.5,
+      246
+    ],
+    "eye_right": [
+      324.5,
+      253.5
+    ]
+  },
+  "notes": "Original PNGs untouched; cropped drawable pieces use source-canvas registration."
+}
