@@ -32,6 +32,25 @@ Después de validar la boca, se probarán por separado gestos de cabeza, mirada,
 cejas, cuerpo y transiciones elásticas, con control de intensidad para evitar
 vibración y movimientos aleatorios exagerados.
 
+### Reacciones deseadas (etapas futuras, todavía no implementadas)
+
+- Susurro: entrecerrar los ojos y reducir la amplitud del cuerpo. Distinguir
+  voz susurrada de ruido por voicing, duración y energía (no solo volumen).
+- Acento/grito: abrir ojos y ensanchar la postura con intensidad limitada;
+  una reacción con ataque y recuperación, no vibración continua.
+- Nota sostenida: si el tono se mantiene estable durante el tiempo suficiente,
+  sostener la pose y la apertura hasta que cambie; no reiniciar gesto cada cuadro.
+- Duda: pausas y expresiones como «eh», «mmm», «no sé» pueden activar una
+  mirada lateral temporal. Son señales para la actuación, no inferencias de
+  las emociones reales de la persona.
+- Palabras configurables: activar gestos definidos por el usuario mediante
+  reconocimiento local, con nivel de confianza, periodo de enfriamiento y
+  sin enviar grabaciones a un tercero.
+- Señales acústicas separadas: nivel en dBFS relativo al micrófono (no dB SPL
+  físico sin calibración específica), tono relativo, resonancia/espectro,
+  proporción de ruido/voz y duración. Capa de decisión expresiva sobre las
+  señales, no un vínculo directo de un solo parámetro a todos los huesos.
+
 ## Inicio en Windows
 
 Requiere Python 3.13 x64 (también funciona con una instalación compatible de

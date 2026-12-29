@@ -31,7 +31,7 @@ def rounded_w_mouth(width, height):
         x,y=p;return (round((2+(x+1)*width/2)*aa),round(y*aa))
     points=[mapped(p) for seg in segments for p in cubic(*seg)]
     pygame.draw.polygon(surface,(102,26,82),points)
-    stroke=max(aa,round(1.6*aa))
+    stroke=max(aa,round(1.25*aa))
     pygame.draw.lines(surface,(196,22,111),True,points,stroke)
     return pygame.transform.smoothscale(surface,(width+4,height+4))
 
@@ -120,10 +120,22 @@ class Renderer:
             # The reference mouth is a rounded W, never a generic oval.
             # Its dimensions vary continuously with amplitude and brightness.
             cx, cy = world(mouth_x, mouth_y, sx=pose.head_sx, sy=pose.head_sy)
-            mw = max(6, round((21 + 13*pose.mouth_wide + 7*pose.mouth_open)*scale))
-            mh = max(4, round((2 + 32*pose.mouth_open)*scale))
+            mw = max(6, round((19 + 8*pose.mouth_wide + 3*pose.mouth_open)*scale))
+            mh = max(4, round((2 + 29*pose.mouth_open)*scale))
             lip = rounded_w_mouth(mw,mh)
-            pos=lip.get_rect(midtop=(round(cx),round(cy-2.5*scale-max(0,mh-12*scale)*.37)))
+            # Source registration bounds are entirely inside the white face,
+            # between the two eyes and above the chin. A loud input cannot
+            # carry the mouth past the outline, even while the head stretches.
+            x0,y0 = world(239,267,sx=pose.head_sx,sy=pose.head_sy)
+            x1,y1 = world(290,306,sx=pose.head_sx,sy=pose.head_sy)
+            safe = pygame.Rect(math.ceil(x0),math.ceil(y0),max(1,math.floor(x1)-math.ceil(x0)),
+                               max(1,math.floor(y1)-math.ceil(y0)))
+            fit=min(1,safe.width/lip.get_width(),safe.height/lip.get_height())
+            if fit<1:
+                lip=pygame.transform.smoothscale(lip,(max(1,int(lip.get_width()*fit)),
+                                                      max(1,int(lip.get_height()*fit))))
+            pos=lip.get_rect(midtop=(round(cx),round(cy-2.5*scale-max(0,mh-10*scale)*.50)))
+            pos.clamp_ip(safe)
             screen.blit(lip,pos)
             # Front hair occludes the face as in the supplied artwork.
         sprite("front_layer", offset=((pose.hair_lag-pose.x)*0.45, -0.8*pose.voice))

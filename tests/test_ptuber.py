@@ -203,6 +203,25 @@ class RigRenderTests(unittest.TestCase):
         self.assertGreater(mouth.get_at((19,22)).a,128)
         self.assertLess(mouth.get_at((6,22)).a,32)
         self.assertLess(mouth.get_at((31,22)).a,32)
+    def test_max_mouth_remains_within_white_face(self):
+        from src.physics import Pose
+        for stretch in (.975,1,1.025):
+            for w in (0,.5,1):
+                p=Pose(x=4,y=-7,head_sx=stretch,head_sy=2-stretch,mouth_open=0)
+                self.renderer.draw(self.screen,p,Voice(),show_hud=False)
+                before=pygame.surfarray.array3d(self.screen).copy()
+                p.mouth_open=1
+                p.mouth_wide=w
+                self.renderer.draw(self.screen,p,Voice(),show_hud=False)
+                after=pygame.surfarray.array3d(self.screen)
+                changed=np.any(before!=after,axis=2)
+                self.assertTrue(changed.any())
+                touched=before[changed]
+                white=(touched[:,0]>215)&(touched[:,1]>215)&(touched[:,2]>215)
+                old_lip=(touched[:,0]>150)&(touched[:,1]<145)&(touched[:,2]>65)
+                # Prefer no overlap whatsoever with the purple chin outline.
+                lip_fringe=(touched[:,0]>185)&(touched[:,2]>150)&(touched[:,0]>=touched[:,2])&(touched[:,2]>=touched[:,1])
+                self.assertTrue(np.all(white|old_lip|lip_fringe),"Mouth touched face outline or surrounding art")
     def test_green_chroma(self):
         self.renderer.draw(self.screen,Motion().pose,Voice(),background=1,show_hud=False)
         self.assertEqual(self.screen.get_at((0,0))[:3],(0,255,0))
