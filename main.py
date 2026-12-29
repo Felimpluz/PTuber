@@ -157,7 +157,9 @@ def main():
                     elif k==pygame.K_b and isinstance(motion,BodyMotion):motion.cycle_style()
                     elif k==pygame.K_h:renderer.polished=not renderer.polished
                     elif k==pygame.K_r:renderer.blush_enabled=not renderer.blush_enabled
-                    elif k==pygame.K_j:renderer.hair_motion=not renderer.hair_motion
+                    elif k==pygame.K_j:
+                        renderer.hair_motion=not renderer.hair_motion
+                        renderer.hair_memory_fallback=False
                     elif k==pygame.K_g: bg=(bg+1)%len(renderer.backgrounds)
                     elif k==pygame.K_p and worker:
                         words_enabled=not words_enabled
@@ -282,6 +284,7 @@ def main():
             status=("COMPLETO · " if args.full else "FONEMAS · " if visemes else "BOCA · " if args.mouth_only else "PALABRAS · " if args.words else "CUERPO · " if args.body else "EXPRESIÓN · " if args.expression else "")
             status+=("DEMO: señal simulada" if demo else mic.status)
             if isinstance(motion,BodyMotion):status+=" · "+motion.style_name+" (B)"+(" · Ritmo rápido" if motion.rhythm>.45 else "")
+            if renderer.hair_memory_fallback:status+=" · Cabello ligero (memoria)"
             if browser_output:
                 # Render to independent RGBA surface even if SDL/Windows has
                 # stopped showing the preview. No audio leaves this process.

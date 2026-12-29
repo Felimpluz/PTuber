@@ -48,6 +48,7 @@ class Renderer:
         self.hair_meshes={}
         self.hair_frames={}
         self.hair_motion=True
+        self.hair_memory_fallback=False
         self.hair_stride=1
         self.blush_enabled=True
         self.blush_cache={}
@@ -103,15 +104,26 @@ class Renderer:
             if name in ("front_layer","back_layer") and self.hair_motion and (
                 abs(pose.hair_sway)+abs(pose.hair_spread)+abs(pose.hair_lift)>.1):
                 key=(name,self.polished)
-                if key not in self.hair_meshes:
-                    self.hair_meshes[key]=HairMesh(texture,iy,name=="front_layer")
-                amounts=tuple(round(v*2)/2 for v in (pose.hair_sway,pose.hair_spread,pose.hair_lift))
-                cached=self.hair_frames.get(key)
-                if cached is None or (cached[0]!=amounts and self.frame_index%self.hair_stride==0):
-                    cached=(amounts,self.hair_meshes[key].render(*amounts))
-                    self.hair_frames[key]=cached
-                texture=cached[1]
-                ix-=PAD;iy-=PAD
+                try:
+                    if key not in self.hair_meshes:
+                        self.hair_meshes[key]=HairMesh(texture,iy,name=="front_layer")
+                    amounts=tuple(round(v*2)/2 for v in (pose.hair_sway,pose.hair_spread,pose.hair_lift))
+                    cached=self.hair_frames.get(key)
+                    if cached is None or (cached[0]!=amounts and self.frame_index%self.hair_stride==0):
+                        cached=(amounts,self.hair_meshes[key].render(*amounts))
+                        self.hair_frames[key]=cached
+                    texture=cached[1]
+                    ix-=PAD;iy-=PAD
+                except (MemoryError,pygame.error) as exc:
+                    if not isinstance(exc,MemoryError) and "memory" not in str(exc).lower():
+                        raise
+                    # Keep the original layers and all voice/body animation.
+                    # Release the heavy buffers, never retry on every frame.
+                    self.hair_motion=False
+                    self.hair_memory_fallback=True
+                    self.hair_meshes.clear()
+                    self.hair_frames.clear()
+                    print("PTuber: memoria insuficiente para deformar cabello; modo ligero activado.",flush=True)
             iw, ih = texture.get_size()
             sx = pose.head_sx if sx is None else sx
             sy = pose.head_sy if sy is None else sy
