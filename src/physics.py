@@ -27,6 +27,9 @@ class Pose:
     sparkle: float = 0
     brow_left: float = 0
     brow_right: float = 0
+    body_tilt: float = 0
+    scarf_tilt: float = 0
+    hair_bob: float = 0
 
 
 class Motion:
@@ -134,4 +137,69 @@ class ExpressionMotion:
         p.hair_lag=approach(p.hair_lag,p.x,dt,5)
         p.gaze_x=approach(p.gaze_x,gaze_target,dt,13)
         self.previous=state.name
+        return p
+
+class Spring:
+    """Bounded, damped second-order response, substepped for slow frames."""
+    def __init__(self, value=0.0):
+        self.value=value
+        self.velocity=0.0
+    def update(self, target, dt, frequency, damping=.78):
+        remaining=min(max(dt,0),.12)
+        w=2*math.pi*frequency
+        while remaining>1e-8:
+            step=min(remaining,1/120)
+            self.velocity+=(w*w*(target-self.value)-2*damping*w*self.velocity)*step
+            self.value+=self.velocity*step
+            remaining-=step
+        return self.value
+
+
+class BodyMotion:
+    """Stage 4. Preserve the approved expression rig; add lived-in motion."""
+    def __init__(self):
+        self.expression=ExpressionMotion()
+        self.t=0.0
+        self.energy=0.0
+        self.accent=Spring()
+        self.head_side=Spring()
+        self.head_lift=Spring()
+        self.torso=Spring()
+        self.hair=Spring()
+        self.scarf=Spring()
+        self.turn=Spring()
+    def update(self, features, state, dt):
+        dt=min(max(dt,0),.1)
+        self.t+=dt
+        p=replace(self.expression.update(features,state,dt))
+        t=self.t
+        e=max(0,min(1,features.energy))
+        # The derivative creates a quick impulse on stressed syllables, rather
+        # than a metronomic bounce. Continuous notes settle into held posture.
+        onset=max(0,e-self.energy)
+        self.energy=approach(self.energy,e,dt,15 if e>self.energy else 6)
+        a=self.accent.update(min(1,onset*2.7),dt,3.1,.68)
+        activity=self.energy
+        breath=math.sin(t*1.95+.16*math.sin(t*.48))
+        sway=math.sin(t*1.22+.25*math.sin(t*.67))
+        pitch=state.pitch_rel if state.name in ("normal","strong") else 0
+        # A held gaze stays directed; the torso still breathes underneath.
+        held=state.name=="sustained"
+        lateral=self.head_side.update(6.8*sway*(1-.45*activity)+4.5*pitch,dt,1.45)
+        lift=self.head_lift.update(-4.5*breath-6.5*activity-11.5*a,dt,2.4,.73)
+        lean=self.turn.update(3.7*sway*(1-.35*activity)+3.5*pitch,dt,1.5)
+        chest=self.torso.update(.032*breath+.045*activity+.065*a,dt,2.2)
+        p.x+=lateral*(.36 if held else 1)
+        p.y+=lift*(.52 if held else 1)
+        p.tilt+=lean*(.38 if held else 1)
+        p.body_tilt=-.48*lean+1.4*math.sin(t*.84)
+        p.body_sy=max(.93,min(1.12,1+chest))
+        p.body_sx=max(.92,min(1.10,1-.55*chest+.019*breath))
+        p.head_sx*=1+.010*activity+.021*a
+        p.head_sy*=1-.013*activity-.022*a
+        # Hair follows, never translates away from the face registration.
+        delayed=self.hair.update(p.x,dt,1.15,.72)
+        p.hair_lag=p.x+max(-4.0,min(4.0,delayed-p.x))
+        p.hair_bob=max(-2.5,min(2.5,-self.head_lift.velocity*.045))
+        p.scarf_tilt=max(-7,min(7,self.scarf.update(-.8*p.body_tilt-.12*self.head_side.velocity,dt,1.75,.66)))
         return p

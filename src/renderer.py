@@ -90,13 +90,21 @@ class Renderer:
             img = pygame.transform.smoothscale(part.image, size)
             blit_rotated(img,pos)
 
-        def anchored(name, center_top, sx, sy):
+        def anchored(name, center_top, sx, sy, angle=0):
             part = self.avatar.parts[name]
             iw, ih = part.image.get_size()
             img = pygame.transform.smoothscale(part.image, (max(1, round(iw*sx*scale)),
                                                            max(1, round(ih*sy*scale))))
             x, y = center_top
-            screen.blit(img, (round(x-img.get_width()/2), round(y)))
+            if abs(angle)<1e-7:
+                screen.blit(img, (round(x-img.get_width()/2), round(y)))
+            else:
+                # Rotate a sprite about its top/neck anchor, not its center.
+                half=img.get_height()/2
+                rad=math.radians(angle)
+                center=(x-half*math.sin(rad),y+half*math.cos(rad))
+                rot=pygame.transform.rotate(img,-angle)
+                screen.blit(rot,rot.get_rect(center=(round(center[0]),round(center[1]))))
 
         body_x, body_y = self.rig["body_anchor"]
         body_scale = self.rig["body_scale"]
@@ -104,13 +112,17 @@ class Renderer:
         # of the torso, positioned in its local coordinates, not by screen.
         neck = world(body_x, body_y, sx=pose.head_sx, sy=pose.head_sy)
         body_sx, body_sy = body_scale*pose.body_sx, body_scale*pose.body_sy
-        sprite("back_layer", offset=(pose.hair_lag-pose.x, 1.5*pose.voice), sx=pose.head_sx, sy=pose.head_sy)
-        anchored("body", neck, body_sx, body_sy)
+        sprite("back_layer", offset=(pose.hair_lag-pose.x, 1.5*pose.voice+pose.hair_bob), sx=pose.head_sx, sy=pose.head_sy)
+        anchored("body", neck, body_sx, body_sy,pose.body_tilt)
         ax, ay = self.rig["accessory_anchor"]
         scarf_scale = self.rig.get("accessory_scale",1.18)
-        scarf_anchor = (neck[0]+(ax-body_x)*scale*pose.body_sx,
-                        neck[1]+(ay-body_y)*scale*pose.body_sy)
-        anchored("body_accessory", scarf_anchor, scarf_scale*pose.body_sx, scarf_scale*pose.body_sy)
+        off_x=(ax-body_x)*scale*pose.body_sx
+        off_y=(ay-body_y)*scale*pose.body_sy
+        torso_rad=math.radians(pose.body_tilt)
+        scarf_anchor = (neck[0]+off_x*math.cos(torso_rad)-off_y*math.sin(torso_rad),
+                        neck[1]+off_x*math.sin(torso_rad)+off_y*math.cos(torso_rad))
+        anchored("body_accessory", scarf_anchor, scarf_scale*pose.body_sx, scarf_scale*pose.body_sy,
+                 pose.body_tilt+pose.scarf_tilt)
         sprite("face")
         for eye, lash in (("eye_left", "eyebrow_left"), ("eye_right", "eyebrow_right")):
             pivot_x, pivot_y = self.rig["eye_pivots"][eye]
@@ -164,7 +176,7 @@ class Renderer:
             pos.clamp_ip(safe)
             blit_rotated(lip,pos.topleft)
             # Front hair occludes the face as in the supplied artwork.
-        sprite("front_layer", offset=((pose.hair_lag-pose.x)*0.45, -0.8*pose.voice))
+        sprite("front_layer", offset=((pose.hair_lag-pose.x)*0.45, -0.8*pose.voice+pose.hair_bob*.4))
         # Actual eyebrows are the black arcs on the fringe in Felim's
         # reference. The source "eyebrow" PNGs are upper lashes/highlights;
         # keep those over the irises, and render these separate curves here.

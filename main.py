@@ -13,6 +13,7 @@ def parse_args():
     stages=p.add_mutually_exclusive_group()
     stages.add_argument("--mouth-only", action="store_true", help="prueba aislada: inmoviliza el cuerpo y la cabeza")
     stages.add_argument("--expression", action="store_true", help="etapa 2: reacción acústica de ojos y cabeza")
+    stages.add_argument("--body", action="store_true", help="etapa 4: respiración e inercia corporal controlada por voz")
     stages.add_argument("--words", action="store_true", help="etapa 3: gestos por palabras reconocidas localmente")
     p.add_argument("--fast-words", action="store_true", help="modo experimental: palabras provisionales sin filtro de confianza")
     p.add_argument("--device", type=int, help="índice de micrófono (ver --list-devices)")
@@ -37,13 +38,13 @@ def main():
     import pygame
     from src.audio import Analyzer, Microphone, Voice, demo_samples, input_devices
     from src.avatar import Avatar
-    from src.physics import Motion, ExpressionMotion, mouth_only_pose
+    from src.physics import Motion, ExpressionMotion, BodyMotion, mouth_only_pose
     from src.prosody import Prosody, expression_demo
     from src.renderer import Renderer
     from src.words import SpeechWorker,WordEvent
     from src.gestures import GesturePolicy,overlay,LABELS
     from src.config import ROOT
-    expression_enabled=args.expression or args.words
+    expression_enabled=args.expression or args.words or args.body
     if args.list_devices:
         try:
             devices = input_devices()
@@ -65,7 +66,7 @@ def main():
     clock = pygame.time.Clock()
     renderer = Renderer(Avatar(SUKI))
     analysis = Analyzer(args.gate,args.gain)
-    motion = ExpressionMotion() if expression_enabled else Motion()
+    motion = BodyMotion() if args.body else ExpressionMotion() if expression_enabled else Motion()
     prosody=Prosody() if expression_enabled else None
     state=None
     mic = Microphone(args.device)
@@ -147,7 +148,7 @@ def main():
                         analysis.gain=max(0.5,analysis.gain-0.5)
             if not running: break
             if demo:
-                samples,rate=expression_demo(elapsed) if args.expression else demo_samples(elapsed-dt)
+                samples,rate=expression_demo(elapsed) if args.expression or args.body else demo_samples(elapsed-dt)
             else:
                 samples,rate=mic.read()
             features=analysis.analyze(samples,rate,weak_voice=expression_enabled)
@@ -198,7 +199,7 @@ def main():
                     g=policy.recent
                     word_event=f"«{g.phrase}» → {LABELS[g.name]}" + (" (provisional)" if args.fast_words else f" ({g.confidence:.0%})")
                 pose=overlay(pose,policy.current(elapsed),elapsed)
-            status=("BOCA · " if args.mouth_only else "PALABRAS · " if args.words else "EXPRESIÓN · " if args.expression else "")
+            status=("BOCA · " if args.mouth_only else "PALABRAS · " if args.words else "CUERPO · " if args.body else "EXPRESIÓN · " if args.expression else "")
             status+=("DEMO: señal simulada" if demo else mic.status)
             renderer.draw(screen,pose,features,background=bg,show_hud=hud,
                           status=status,gain=analysis.gain,gate=analysis.gate,
