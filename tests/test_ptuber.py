@@ -17,7 +17,7 @@ from src.audio import Analyzer, Microphone, Voice, demo_samples
 from src.avatar import Avatar
 from src.config import SUKI
 from src.physics import Motion
-from src.renderer import Renderer
+from src.renderer import Renderer, rounded_w_mouth
 
 def tone(f, amplitude=.3, rate=48000, duration=.085):
     return amplitude*np.sin(2*np.pi*f*np.arange(int(rate*duration))/rate)
@@ -194,6 +194,13 @@ class RigRenderTests(unittest.TestCase):
         xs,ys=np.where(diff)
         # All changed pixels remain within the localized mouth region.
         self.assertTrue(xs.min()>440 and xs.max()<495 and ys.min()>285 and ys.max()<335)
+    def test_rounded_w_has_two_lobes(self):
+        mouth=rounded_w_mouth(34,23)
+        # At the lower lip the center is transparent while both rounded
+        # lobes stay filled: an ellipse would fill the middle.
+        self.assertGreater(mouth.get_at((9,20)).a,128)
+        self.assertGreater(mouth.get_at((29,20)).a,128)
+        self.assertLess(mouth.get_at((19,20)).a,32)
     def test_green_chroma(self):
         self.renderer.draw(self.screen,Motion().pose,Voice(),background=1,show_hud=False)
         self.assertEqual(self.screen.get_at((0,0))[:3],(0,255,0))

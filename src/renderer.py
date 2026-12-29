@@ -3,6 +3,34 @@ import math
 import pygame
 
 
+def cubic(p0, p1, p2, p3, n=12):
+    for i in range(n+1):
+        t=i/n; u=1-t
+        yield tuple(u**3*a + 3*u*u*t*b + 3*u*t*t*c + t**3*d
+                    for a,b,c,d in zip(p0,p1,p2,p3))
+
+
+def rounded_w_mouth(width, height):
+    """Continuous feline W lip path (two rounded lower lobes), antialiased."""
+    aa=4
+    surface=pygame.Surface(((width+4)*aa,(height+4)*aa),pygame.SRCALPHA)
+    # Top edge is subtle; the bottom dips twice and rises at the center.
+    # Even at wide openings the distinctive rounded W remains in the silhouette.
+    segments=[((-1,-.25),(-.7,-.44),(-.34,-.47),(0,-.28)),
+              ((0,-.28),(.34,-.47),(.7,-.44),(1,-.25)),
+              ((1,-.25),(1,.28),(.83,.82),(.55,.82)),
+              ((.55,.82),(.30,.82),(.24,.30),(0,.30)),
+              ((0,.30),(-.24,.30),(-.30,.82),(-.55,.82)),
+              ((-.55,.82),(-.83,.82),(-1,.28),(-1,-.25))]
+    def mapped(p):
+        x,y=p;return (round((2+(x+1)*width/2)*aa),round((2+(y+.5)*height/1.5)*aa))
+    points=[mapped(p) for seg in segments for p in cubic(*seg)]
+    pygame.draw.polygon(surface,(81,21,70),points)
+    stroke=max(aa,round(1.6*aa))
+    pygame.draw.lines(surface,(196,22,111),True,points,stroke)
+    return pygame.transform.smoothscale(surface,(width+4,height+4))
+
+
 class Renderer:
     def __init__(self, avatar):
         self.avatar = avatar
@@ -84,21 +112,14 @@ class Renderer:
         if pose.mouth_open < 0.075:
             sprite("mouth")
         else:
-            # Continuous lip geometry, rather than a sequence of pre-drawn PNGs.
+            # The reference mouth is a rounded W, never a generic oval.
+            # Its dimensions vary continuously with amplitude and brightness.
             cx, cy = world(mouth_x, mouth_y, sx=pose.head_sx, sy=pose.head_sy)
-            mw = max(5, round((19 + 16*pose.mouth_wide + 3*pose.mouth_open)*scale))
-            mh = max(3, round((3 + 32*pose.mouth_open)*scale))
-            box = pygame.Rect(0, 0, mw, mh)
-            box.center = (round(cx), round(cy+mh*0.23))
-            pygame.draw.ellipse(screen, (196,22,111), box)
-            if mh >= 6:
-                inside = box.inflate(-max(2,round(3*scale)), -max(2,round(3*scale)))
-                if inside.w > 0 and inside.h > 0:
-                    pygame.draw.ellipse(screen, (70,18,78), inside)
-                    if inside.h > 7:
-                        tongue = pygame.Rect(0,0,max(1,inside.w//2),max(1,inside.h//3))
-                        tongue.midbottom=(inside.centerx,inside.bottom-1)
-                        pygame.draw.ellipse(screen,(245,83,177),tongue)
+            mw = max(6, round((19 + 14*pose.mouth_wide + 4*pose.mouth_open)*scale))
+            mh = max(4, round((2 + 21*pose.mouth_open)*scale))
+            lip = rounded_w_mouth(mw,mh)
+            pos=lip.get_rect(center=(round(cx),round(cy+mh*.19)))
+            screen.blit(lip,pos)
             # Front hair occludes the face as in the supplied artwork.
         sprite("front_layer", offset=((pose.hair_lag-pose.x)*0.45, -0.8*pose.voice))
         # Actual eyebrows are the black arcs on the fringe in Felim's
