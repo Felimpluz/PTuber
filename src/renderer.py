@@ -45,7 +45,7 @@ class Renderer:
         self.backgrounds = [(34, 30, 50), (0, 255, 0), (0, 0, 0), (245, 245, 248)]
 
     def draw(self, screen, pose, features, *, background=0, show_hud=True, status="", gain=1, gate=0,
-             muted=False, device_name="", calibrating=False, voice_calibrating=False, expression=None):
+             muted=False, device_name="", calibrating=False, voice_calibrating=False, whisper_calibrating=False, expression=None):
         screen.fill(self.backgrounds[background % len(self.backgrounds)])
         w, h = screen.get_size()
         # The rig scene fits in the window; measurements remain on the common
@@ -107,11 +107,11 @@ class Renderer:
                        for x in (-1,-.75,-.5,-.25,0,.25,.5,.75,1)]
                 pygame.draw.lines(screen, (55,23,93), False, pts, max(2, round(4*scale)))
             else:
-                sprite(eye, crop_y=pose.eye_open, pivot=pivot_y)
+                sprite(eye, offset=(pose.gaze_x,0), crop_y=pose.eye_open, pivot=pivot_y)
                 lp = self.avatar.parts[lash]
                 lash_center = lp.origin[1]+lp.image.get_height()/2
                 closure = 1-pose.eye_open
-                sprite(lash, offset=(0,(pivot_y-lash_center)*closure+pose.brows*pose.eye_open),
+                sprite(lash, offset=(pose.gaze_x*.18,(pivot_y-lash_center)*closure+pose.brows*pose.eye_open),
                        crop_y=max(0.12,pose.eye_open), pivot=lash_center)
         mouth_x, mouth_y = self.rig["mouth_center"]
         if pose.mouth_open < 0.075:
@@ -151,9 +151,9 @@ class Renderer:
             for pt in (points[0],points[-1]):
                 pygame.draw.circle(screen,(23,15,13),pt,max(1,width//2))
         if show_hud:
-            self.hud(screen, features, status, gain, gate, device_name, calibrating, voice_calibrating, expression)
+            self.hud(screen, features, status, gain, gate, device_name, calibrating, voice_calibrating, whisper_calibrating, expression)
 
-    def hud(self, screen, f, status, gain, gate, device_name, calibrating, voice_calibrating=False, expression=None):
+    def hud(self, screen, f, status, gain, gate, device_name, calibrating, voice_calibrating=False, whisper_calibrating=False, expression=None):
         w,h=screen.get_size()
         pane=pygame.Surface((w,94), pygame.SRCALPHA)
         pane.fill((22,18,34,230))
@@ -162,7 +162,7 @@ class Renderer:
             screen.blit((self._small if small else self._font).render(line,True,color),(x,y))
         label("PTuber  /  Suki",14,12)
         label(status + (" · " + device_name[:36] if device_name else ""),14,35, (111,231,178),True)
-        label("F1 HUD    G fondo    M micrófono    D demo    C silencio    V voz normal    +/- sensibilidad" if expression else "F1 HUD    G fondo    M micrófono    D demo    C calibrar    +/- sensibilidad",14,h-23, small=True)
+        label("F1 HUD    G fondo    M micrófono    D demo    C silencio    V voz normal    W susurro    +/- sensibilidad" if expression else "F1 HUD    G fondo    M micrófono    D demo    C calibrar    +/- sensibilidad",14,h-23, small=True)
         rect=pygame.Rect(14,h-70,max(110,w//4),11)
         pygame.draw.rect(screen,(63,56,83),rect,border_radius=5)
         pygame.draw.rect(screen,(235,99,201),pygame.Rect(rect.x,rect.y,max(0,int(rect.w*f.energy)),rect.h),border_radius=5)
@@ -179,3 +179,5 @@ class Renderer:
             label("Calibrando: guarda silencio 2 segundos",205,58,(250,206,97),True)
         elif voice_calibrating:
             label("Habla en tu tono normal durante 3 s",205,58,(250,206,97),True)
+        elif whisper_calibrating:
+            label("Susurra naturalmente durante 3 s",205,58,(250,206,97),True)

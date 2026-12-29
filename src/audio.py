@@ -35,7 +35,7 @@ class Analyzer:
             self.noise_floor = max(0.001, float(np.median(rms_values)))
             self.gate = min(0.4, max(0.004, self.noise_floor * 2.5))
 
-    def analyze(self, samples, sample_rate):
+    def analyze(self, samples, sample_rate, *, weak_voice=False):
         y = np.asarray(samples, dtype=np.float32).reshape(-1)
         if len(y) < 64 or sample_rate < 8000:
             return Voice()
@@ -43,7 +43,10 @@ class Analyzer:
         y = y - np.mean(y)
         rms = float(np.sqrt(np.mean(y * y)))
         energy = float(np.clip((rms - self.gate) * self.gain, 0, 1))
-        if rms < self.gate:
+        # Stage 2 needs acoustic cues even below the speaking gate, so it
+        # can identify a whisper without changing Stage 1 mouth behavior.
+        feature_floor = max(.0015, self.noise_floor*1.12) if weak_voice else self.gate
+        if rms < feature_floor:
             return Voice(rms=rms)
         # FFT autocorrelation costs O(n log n) and gives a reliable estimate
         # for voiced sounds, not an artificial pitch for unvoiced consonants.

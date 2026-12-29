@@ -72,6 +72,7 @@ def main():
             print(f"Micrófono no disponible: {mic.error}. Usa D para probar la animación.")
     calibration=None
     voice_cal=None
+    whisper_cal=None
     elapsed=0.0
     frame=0
     running=True
@@ -94,19 +95,27 @@ def main():
                         demo=not demo
                         calibration=None
                         voice_cal=None
+                        whisper_cal=None
                         if demo: mic.stop()
                         else: mic.start()
                     elif k==pygame.K_m:
                         demo=False
                         calibration=None
                         voice_cal=None
+                        whisper_cal=None
                         if mic.active: mic.stop()
                         else: mic.start()
                     elif k==pygame.K_c and mic.active and not demo:
                         calibration=(elapsed+2.0,[])
                         voice_cal=None
+                        whisper_cal=None
                     elif k==pygame.K_v and args.expression and mic.active and not demo:
                         voice_cal=(elapsed+3.0,[])
+                        calibration=None
+                        whisper_cal=None
+                    elif k==pygame.K_w and args.expression and mic.active and not demo:
+                        whisper_cal=(elapsed+3.0,[])
+                        voice_cal=None
                         calibration=None
                     elif k in (pygame.K_PLUS,pygame.K_EQUALS,pygame.K_KP_PLUS):
                         analysis.gain=min(20,analysis.gain+0.5)
@@ -117,7 +126,7 @@ def main():
                 samples,rate=expression_demo(elapsed) if args.expression else demo_samples(elapsed-dt)
             else:
                 samples,rate=mic.read()
-            features=analysis.analyze(samples,rate)
+            features=analysis.analyze(samples,rate,weak_voice=args.expression)
             if calibration is not None:
                 end, readings=calibration
                 if len(samples): readings.append(features.rms)
@@ -131,8 +140,15 @@ def main():
                     ok=prosody.calibrate(readings,analysis.gate)
                     print("Referencia de voz calibrada." if ok else "No se detectó suficiente voz sonora; repite V.")
                     voice_cal=None
+            if whisper_cal is not None:
+                end, readings=whisper_cal
+                readings.append(features)
+                if elapsed>=end:
+                    ok=prosody.calibrate_whisper(readings,analysis.noise_floor)
+                    print("Referencia de susurro calibrada." if ok else "Susurro no distinguible del ruido. Repite C y W en un lugar tranquilo.")
+                    whisper_cal=None
             if args.expression:
-                state=prosody.update(features,dt,analysis.gate)
+                state=prosody.update(features,dt,analysis.gate,analysis.noise_floor)
                 pose=motion.update(features,state,dt)
             else:
                 pose=motion.update(features,dt)
@@ -145,6 +161,7 @@ def main():
                           device_name="" if demo else mic.name,
                           calibrating=calibration is not None,
                           voice_calibrating=voice_cal is not None,
+                          whisper_calibrating=whisper_cal is not None,
                           expression=state)
             pygame.display.flip()
             frame+=1

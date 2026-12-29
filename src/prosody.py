@@ -29,6 +29,7 @@ class Prosody:
         self.normal_rms = normal_rms
         self.normal_pitch = 180.0
         self.calibrated = False
+        self.whisper_ref = None
         self.t = 0.0
         self.current = "silence"
         self.age = 0.0
@@ -53,12 +54,29 @@ class Prosody:
         self.voiced_since=None
         return True
 
-    def update(self, f: Voice, dt, gate):
+    def calibrate_whisper(self, readings, noise_floor):
+        # Feature-only calibration, no saved audio. Let the user whisper for a
+        # few seconds; reject silence rather than treating background as speech.
+        floor=max(.0015,noise_floor*1.12)
+        valid=[v for v in readings if v.rms>floor and
+               (not v.voiced or v.confidence<.52) and
+               v.brightness>.045 and v.low_fraction<.9]
+        if len(valid)<10:
+            return False
+        self.whisper_ref=float(np.median([v.rms for v in valid]))
+        return True
+
+    def update(self, f: Voice, dt, gate, noise_floor=None):
         dt=min(max(dt,0.0),.12)
         self.t+=dt
         rel=self.db_ratio(f.rms,self.normal_rms)
+        noise_floor=gate/3 if noise_floor is None else noise_floor
+        weak_floor=max(.0018,noise_floor*1.28)
+        if self.whisper_ref is not None:
+            weak_floor=max(.0015,noise_floor*1.12,self.whisper_ref*.40)
         active=f.rms>gate*1.05
-        pitched=active and f.voiced and f.confidence>=.48 and f.pitch>0
+        weak_active=f.rms>weak_floor
+        pitched=(active or weak_active) and f.voiced and f.confidence>=.48 and f.pitch>0
         pitch_rel=0.0
         if pitched:
             pitch_rel=float(np.clip(math.log2(f.pitch/self.normal_pitch),-1,1))
@@ -81,16 +99,20 @@ class Prosody:
         # A whisper is probable only when actively audible, unpitched for a
         # while, relatively soft and breathy. Environmental noise can imitate
         # these signals; require calibration and a consistent interval.
-        whisper=(not pitched and active and rel<=(0.0 if self.current=="whisper" else -2.0)
-                 and f.brightness>=.16 and f.low_fraction<.72)
-        if not active:
+        # An actual whisper can fall BELOW the normal gate or be leveled
+        # by a microphone's AGC. We compare speech-like broadband features
+        # against the calibrated noise floor, not just the normal voice RMS.
+        rel_cap=4.0 if self.current=="whisper" or self.whisper_ref is not None else 2.0
+        whisper=(not pitched and weak_active and rel<=rel_cap
+                 and f.brightness>=.075 and f.low_fraction<.85)
+        if whisper:
+            target="whisper"
+        elif not active:
             target="silence"
         elif sustained:
             target="sustained"
         elif is_strong:
             target="strong"
-        elif whisper:
-            target="whisper"
         else:
             target="normal"
         if target!=self.candidate:

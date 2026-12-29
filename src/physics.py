@@ -1,6 +1,6 @@
 """Time-based damped procedural rig controller."""
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 
 def approach(value, target, dt, speed):
@@ -21,6 +21,7 @@ class Pose:
     eye_open: float = 1
     hair_lag: float = 0
     voice: float = 0
+    gaze_x: float = 0
 
 
 class Motion:
@@ -77,10 +78,18 @@ class ExpressionMotion:
         self.pose=Pose()
         self.previous="silence"
         self.held=None
+        self.gaze_direction=-1
 
     def update(self, features, state, dt):
         dt=min(max(dt,0),.1)
-        base=self.base.update(features,dt)
+        # For stage 2 only, the verified mouth gets a subtle opening on
+        # a detected weak whisper below the ordinary speaking threshold.
+        if state.name=="whisper" and features.rms>0:
+            energy=min(.22,max(features.energy, .04+features.rms*2))
+            motion_features=replace(features,energy=energy)
+        else:
+            motion_features=features
+        base=self.base.update(motion_features,dt)
         p=self.pose
         p.mouth_open=base.mouth_open
         p.mouth_wide=base.mouth_wide
@@ -92,15 +101,18 @@ class ExpressionMotion:
         targets={
             "silence":(0,0,1,0,1,1),
             "normal":(state.pitch_rel*8,-1.5*base.voice,1,-2*base.voice,1,1),
-            "whisper":(-2,3,.48,2,1,.997),
+            "whisper":(-4,4,.38,2.8,1.01,1.005),
             "strong":(2,-8,1.13,-7,1.018,1.022),
             "sustained":(0,-2,1,-1,1,1)
         }
         if state.name=="sustained":
             if self.previous!="sustained":
                 self.held=(p.x,p.y,max(.86,p.eye_open),p.brows,p.head_sx,p.head_sy)
+                self.gaze_direction*=-1
             tx,ty,eyes,brows,sx,sy=self.held
+            gaze_target=10.5*self.gaze_direction
         else:
+            gaze_target=0.0
             self.held=None
             tx,ty,eyes,brows,sx,sy=targets[state.name]
             if state.name=="normal":
@@ -115,5 +127,6 @@ class ExpressionMotion:
         p.head_sx=approach(p.head_sx,sx,dt,9)
         p.head_sy=approach(p.head_sy,sy,dt,9)
         p.hair_lag=approach(p.hair_lag,p.x,dt,5)
+        p.gaze_x=approach(p.gaze_x,gaze_target,dt,13)
         self.previous=state.name
         return p

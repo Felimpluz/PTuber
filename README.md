@@ -82,7 +82,7 @@ Cambia `2` por el número que corresponda en la lista real.
 
 `Demo-Expresion.bat` recorre los estados con una señal sintética silenciosa.
 `Prueba-Expresion.bat` usa tu micrófono. Pulsa C para calibrar silencio y V
-para calibrar voz normal durante 3 segundos. En esta etapa el torso solo
+para calibrar voz normal durante 3 segundos y W para calibrar tu susurro durante 3 segundos. En esta etapa el torso solo
 conserva el anclaje físico con la cabeza, no posee actuación propia.
 
 El HUD distingue cinco estados: silencio, voz normal, susurro probable,
@@ -102,6 +102,7 @@ sigue separada y sin cambios en su controlador.
 | D | Alternar demo silenciosa y micrófono |
 | C | Calibrar ruido de ambiente (guardar silencio 2 s) |
 | V | Etapa 2: calibrar voz normal (hablar 3 s) |
+| W | Etapa 2: calibrar susurro (susurrar 3 s) |
 | + / - | Ajustar sensibilidad |
 | Esc | Cerrar |
 

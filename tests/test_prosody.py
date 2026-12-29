@@ -60,6 +60,31 @@ class ProsodyTests(unittest.TestCase):
             state=p.update(f,1/30,a.gate)
             if i in (16,70,127,202,288):observed[i]=state.name
         self.assertEqual(list(observed.values()),["silence","normal","whisper","strong","sustained"])
+    def test_weak_whisper_below_normal_gate(self):
+        import numpy as np
+        a=Analyzer(gate=.035); a.noise_floor=.005
+        p=Prosody(normal_rms=.065)
+        y=np.random.default_rng(17).normal(0,.015,4080)
+        weak=a.analyze(y,48000,weak_voice=True)
+        self.assertEqual(weak.energy,0)
+        self.assertGreater(weak.brightness,.1)
+        for _ in range(15):state=p.update(weak,1/30,a.gate,a.noise_floor)
+        self.assertEqual(state.name,"whisper")
+        # Stage 1 remains gated, no accidental opening.
+        plain=a.analyze(y,48000)
+        self.assertEqual(plain.brightness,0)
+        self.assertEqual(plain.energy,0)
+    def test_whisper_calibration_does_not_accept_silence(self):
+        p=Prosody()
+        self.assertFalse(p.calibrate_whisper([Voice(rms=.001)]*90,.005))
+        v=Voice(.014,0,0,0,.6,False,.1)
+        self.assertTrue(p.calibrate_whisper([v]*90,.005))
+        self.assertAlmostEqual(p.whisper_ref,.014)
+    def test_background_below_floor_is_silent(self):
+        p=Prosody()
+        v=Voice(.006,0,0,0,.8,False,.2)
+        for _ in range(30):state=p.update(v,1/30,.025,.006)
+        self.assertEqual(state.name,"silence")
     def test_low_band_ratio(self):
         import numpy as np
         a=Analyzer()
@@ -83,11 +108,23 @@ class ExpressionTests(unittest.TestCase):
         m=ExpressionMotion()
         v=Voice(.025,.055,0,0,.3,False,.2)
         for _ in range(20):p=m.update(v,ExpressionState(name="whisper"),1/30)
-        self.assertLess(p.eye_open,.53)
-        self.assertGreater(p.eye_open,.4)
+        self.assertLess(p.eye_open,.43)
+        self.assertGreater(p.eye_open,.34)
         for _ in range(25):p=m.update(Voice(.25,.9,240,.9,.3,True,.5),ExpressionState(name="strong"),1/30)
         self.assertGreater(p.eye_open,1.08)
         self.assertLess(p.y,-7)
+    def test_sustained_gaze_stays_sideways_then_returns(self):
+        m=ExpressionMotion()
+        f=Voice(.1,.3,180,.95,.3,True,.7)
+        for i in range(40):p=m.update(f,ExpressionState(name="sustained"),1/30)
+        first=p.gaze_x
+        self.assertGreater(first,10.4)
+        for i in range(40):p=m.update(f,ExpressionState(name="sustained"),1/30)
+        self.assertAlmostEqual(p.gaze_x,first,places=3)
+        for i in range(40):p=m.update(f,ExpressionState(name="normal"),1/30)
+        self.assertAlmostEqual(p.gaze_x,0,places=3)
+        for i in range(40):p=m.update(f,ExpressionState(name="sustained"),1/30)
+        self.assertLess(p.gaze_x,-10.4)
     def test_sustained_holds_pose(self):
         m=ExpressionMotion()
         f=Voice(.1,.3,180,.95,.3,True,.7)
