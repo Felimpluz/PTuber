@@ -106,8 +106,7 @@ class VisemeMotion:
         self.width=approach(self.width,w,dt,25)
         self.height=approach(self.height,h,dt,27)
         # Never change approved head or body pose. Geometry stays in face bounds.
-        return replace(pose, mouth_width_scale=self.width,mouth_height_scale=self.height,
-                       mouth_teeth=1.0 if self.label=="F" else 0.0)
+        return replace(pose, mouth_width_scale=self.width,mouth_height_scale=self.height)
 
 
 def demo_vowel(label,rate=24000,duration=.085,pitch=155):

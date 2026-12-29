@@ -1,0 +1,259 @@
+{
+  "confidence_minimum": 0.6,
+  "global_cooldown": 1.25,
+  "phrase_cooldown": 2.5,
+  "phrases": [
+    {
+      "phrase": "hola",
+      "choices": [
+        {
+          "gesture": "smile",
+          "weight": 40
+        },
+        {
+          "gesture": "nod",
+          "weight": 30
+        },
+        {
+          "gesture": "raise_brow",
+          "weight": 20
+        },
+        {
+          "gesture": "none",
+          "weight": 10
+        }
+      ]
+    },
+    {
+      "phrase": "no sé",
+      "choices": [
+        {
+          "gesture": "look_side",
+          "weight": 40
+        },
+        {
+          "gesture": "tilt",
+          "weight": 30
+        },
+        {
+          "gesture": "squint",
+          "weight": 20
+        },
+        {
+          "gesture": "none",
+          "weight": 10
+        }
+      ]
+    },
+    {
+      "phrase": "bonis",
+      "choices": [
+        {
+          "gesture": "sweet_smile",
+          "weight": 50
+        },
+        {
+          "gesture": "tilt",
+          "weight": 25
+        },
+        {
+          "gesture": "happy_eyes",
+          "weight": 20
+        },
+        {
+          "gesture": "sparkle",
+          "weight": 5
+        }
+      ]
+    },
+    {
+      "phrase": "qué lindo",
+      "choices": [
+        {
+          "gesture": "sweet_smile",
+          "weight": 40
+        },
+        {
+          "gesture": "happy_eyes",
+          "weight": 25
+        },
+        {
+          "gesture": "tilt",
+          "weight": 25
+        },
+        {
+          "gesture": "none",
+          "weight": 10
+        }
+      ]
+    },
+    {
+      "phrase": "me encanta",
+      "choices": [
+        {
+          "gesture": "happy_eyes",
+          "weight": 40
+        },
+        {
+          "gesture": "joy_bounce",
+          "weight": 25
+        },
+        {
+          "gesture": "sweet_smile",
+          "weight": 25
+        },
+        {
+          "gesture": "none",
+          "weight": 10
+        }
+      ]
+    },
+    {
+      "phrase": "muchas gracias",
+      "choices": [
+        {
+          "gesture": "nod",
+          "weight": 45
+        },
+        {
+          "gesture": "smile",
+          "weight": 30
+        },
+        {
+          "gesture": "shy_bow",
+          "weight": 15
+        },
+        {
+          "gesture": "none",
+          "weight": 10
+        }
+      ]
+    },
+    {
+      "phrase": "en serio",
+      "choices": [
+        {
+          "gesture": "raise_brow",
+          "weight": 40
+        },
+        {
+          "gesture": "look_side",
+          "weight": 30
+        },
+        {
+          "gesture": "surprised",
+          "weight": 20
+        },
+        {
+          "gesture": "none",
+          "weight": 10
+        }
+      ]
+    },
+    {
+      "phrase": "qué miedo",
+      "choices": [
+        {
+          "gesture": "surprised",
+          "weight": 55
+        },
+        {
+          "gesture": "look_side",
+          "weight": 25
+        },
+        {
+          "gesture": "squint",
+          "weight": 10
+        },
+        {
+          "gesture": "none",
+          "weight": 10
+        }
+      ]
+    },
+    {
+      "phrase": "perdón",
+      "choices": [
+        {
+          "gesture": "shy_bow",
+          "weight": 50
+        },
+        {
+          "gesture": "tilt",
+          "weight": 25
+        },
+        {
+          "gesture": "look_side",
+          "weight": 15
+        },
+        {
+          "gesture": "none",
+          "weight": 10
+        }
+      ]
+    },
+    {
+      "phrase": "hasta luego",
+      "choices": [
+        {
+          "gesture": "farewell",
+          "weight": 55
+        },
+        {
+          "gesture": "nod",
+          "weight": 25
+        },
+        {
+          "gesture": "smile",
+          "weight": 10
+        },
+        {
+          "gesture": "none",
+          "weight": 10
+        }
+      ]
+    },
+    {
+      "phrase": "chao",
+      "choices": [
+        {
+          "gesture": "farewell",
+          "weight": 55
+        },
+        {
+          "gesture": "smile",
+          "weight": 25
+        },
+        {
+          "gesture": "tilt",
+          "weight": 10
+        },
+        {
+          "gesture": "none",
+          "weight": 10
+        }
+      ]
+    },
+    {
+      "phrase": "vamos",
+      "choices": [
+        {
+          "gesture": "joy_bounce",
+          "weight": 50
+        },
+        {
+          "gesture": "nod",
+          "weight": 25
+        },
+        {
+          "gesture": "happy_eyes",
+          "weight": 10
+        },
+        {
+          "gesture": "none",
+          "weight": 15
+        }
+      ]
+    }
+  ]
+}

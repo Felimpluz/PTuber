@@ -10,7 +10,7 @@ def cubic(p0, p1, p2, p3, n=12):
                     for a,b,c,d in zip(p0,p1,p2,p3))
 
 
-def rounded_w_mouth(width, height, teeth=0):
+def rounded_w_mouth(width, height):
     """Catlike W on the upper lip and one soft U on the lower lip."""
     aa=4
     surface=pygame.Surface(((width+4)*aa,(height+4)*aa),pygame.SRCALPHA)
@@ -32,11 +32,6 @@ def rounded_w_mouth(width, height, teeth=0):
     points=[mapped(p) for seg in segments for p in cubic(*seg)]
     pygame.draw.polygon(surface,(102,26,82),points)
     stroke=max(aa,round(1.25*aa))
-    if teeth>.15 and height>=4:
-        tooth_h=max(1, min(3, height*.31))*teeth
-        pygame.draw.rect(surface,(255,244,249),pygame.Rect(round(width*.28*aa+2*aa),
-                          round((valley+.15)*aa),max(1,round(width*.44*aa)),
-                          max(1,round(tooth_h*aa))),border_radius=aa)
     pygame.draw.lines(surface,(196,22,111),True,points,stroke)
     return pygame.transform.smoothscale(surface,(width+4,height+4))
 
@@ -165,7 +160,7 @@ class Renderer:
             cx, cy = world_raw(mouth_x, mouth_y, sx=pose.head_sx, sy=pose.head_sy)
             mw = max(6, round((19 + 8*pose.mouth_wide + 3*pose.mouth_open)*scale*pose.mouth_width_scale))
             mh = max(4, round((2 + 29*pose.mouth_open)*scale*pose.mouth_height_scale))
-            lip = rounded_w_mouth(mw,mh,pose.mouth_teeth)
+            lip = rounded_w_mouth(mw,mh)
             # Source registration bounds are entirely inside the white face,
             # between the two eyes and above the chin. A loud input cannot
             # carry the mouth past the outline, even while the head stretches.

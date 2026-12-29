@@ -6,11 +6,12 @@ from src.words import WordEvent
 
 DURATION={"none":0.0,"smile":.95,"nod":.8,"raise_brow":.8,
           "look_side":1.1,"tilt":.95,"squint":.9,"sweet_smile":1.15,
-          "happy_eyes":1.0,"sparkle":1.35}
+          "happy_eyes":1.0,"sparkle":1.35,"surprised":.95,"shy_bow":1.22,"joy_bounce":1.0,"farewell":1.15}
 LABELS={"none":"sin gesto especial","smile":"sonrisa","nod":"asentir",
         "raise_brow":"ceja levantada","look_side":"mirada lateral","tilt":"inclinación",
         "squint":"ojos entrecerrados","sweet_smile":"sonrisa tierna",
-        "happy_eyes":"ojos felices","sparkle":"destello especial"}
+        "happy_eyes":"ojos felices","sparkle":"destello especial","surprised":"sorpresa",
+        "shy_bow":"mirada tímida","joy_bounce":"rebote alegre","farewell":"despedida"}
 
 @dataclass(frozen=True)
 class Gesture:
@@ -78,4 +79,22 @@ def overlay(base,g,t):
     elif name=="sparkle":
         p.sparkle=min(1,e);p.eye_open=min(p.eye_open,max(.09,1-.88*e));p.smile=max(p.smile,e)
         p.y-=9*e;p.tilt+=5*side*e
+    elif name=="surprised":
+        p.eye_open=max(p.eye_open,min(1.18,1+.16*e))
+        p.brows-=5*e;p.y-=6*e;p.x-=3*e*side
+        p.head_sx*=1-.025*e;p.head_sy*=1+.028*e
+    elif name=="shy_bow":
+        p.y+=6*e;p.tilt+=5*e*side;p.gaze_x=side*7*e
+        p.eye_open=min(p.eye_open,max(.18,1-.45*e));p.brows+=2*e
+    elif name=="joy_bounce":
+        p.y-=8*e*(.6+.4*math.sin(math.tau*progress))
+        p.body_sy*=1+.045*e;p.body_sx*=1-.025*e
+        p.smile=max(p.smile,.85*e)
+    elif name=="farewell":
+        p.tilt+=6*e*math.sin(math.tau*progress)
+        p.eye_open=min(p.eye_open,max(.25,1-.4*e));p.smile=max(p.smile,.7*e)
+    # Secondary layers should never detach when a word offsets the head.
+    p.hair_lag=p.x+max(-4,min(4,p.hair_lag-p.x))
+    p.tilt=max(-13,min(13,p.tilt))
+    p.body_sy=max(.91,min(1.15,p.body_sy))
     return p

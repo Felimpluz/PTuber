@@ -1,0 +1,14 @@
+# Etapa 6: integración
+
+Abre **Prueba-Completa.bat**. El motor combina cuerpo, ojos, voz, visemas y gestos por palabras.
+Pulsa **P** para pausar solo las palabras y comparar la animación acústica; **M** pausa todo el micrófono.
+**F1** oculta el panel; **D** alterna demo y micrófono. **C** calibra silencio, **V** voz normal y 1–5 las vocales A/E/I/O/U.
+
+1. Habla durante 30 segundos, alternando silencios y voz enérgica. El cuerpo debe seguir vivo y la boca cambiar de forma. La F ya no dibuja dientes.
+2. Prueba «hola», «no sé», «bonis».
+3. Prueba «qué lindo», «me encanta», «muchas gracias», «en serio», «qué miedo», «perdón», «hasta luego», «chao», «vamos».
+4. Pronuncia una frase normal larga. Busca gestos accidentales que molesten. El modo rápido es provisional y puede confundir palabras; los descansos y pesos limitan gestos excesivos.
+5. Comprueba que la cara, cabello y pañuelo sigan unidos mientras cambia la expresión, y que el gesto no interrumpa la boca.
+
+La variante original de palabras queda intacta. Si quieres reconocimiento más seguro (y más lento), ejecuta `Iniciar.bat --full --precise-words`.
+`Demo-Completo.bat` recorre todas las frases con eventos simulados y sonidos sintéticos, sin encender el micro.

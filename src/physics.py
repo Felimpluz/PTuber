@@ -32,7 +32,6 @@ class Pose:
     hair_bob: float = 0
     mouth_width_scale: float = 1
     mouth_height_scale: float = 1
-    mouth_teeth: float = 0
 
 
 class Motion:
